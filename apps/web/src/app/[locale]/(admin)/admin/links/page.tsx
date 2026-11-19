@@ -122,11 +122,20 @@ export default function LinksAdminPage() {
     setSavingSelf(true);
     setSelfFeedback(null);
     try {
-      await fetch('/api/trpc/admin.linkSaveSelf?batch=1', {
+      const res = await fetch('/api/trpc/admin.linkSaveSelf?batch=1', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ '0': { json: selfData } }),
       });
+      const data = await res.json();
+      if (!res.ok || data[0]?.error) {
+        const errorMsg =
+          data[0]?.error?.json?.message || data[0]?.error?.message || t('saveSelfFailed');
+        console.error('Failed to save self link', data[0]?.error);
+        alert(errorMsg);
+        setSavingSelf(false);
+        return;
+      }
       setSelfFeedback(t('savedSuccess'));
       setIsSelfExpanded(false);
       setTimeout(() => setSelfFeedback(null), 3000);
@@ -187,11 +196,20 @@ export default function LinksAdminPage() {
       const endpoint = isEditing ? 'admin.linkUpdate' : 'admin.linkCreate';
       const payload = isEditing ? { ...formData, id: isEditing } : formData;
 
-      await fetch(`/api/trpc/${endpoint}?batch=1`, {
+      const res = await fetch(`/api/trpc/${endpoint}?batch=1`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ '0': { json: payload } }),
       });
+
+      const data = await res.json();
+      if (!res.ok || data[0]?.error) {
+        const errorMsg =
+          data[0]?.error?.json?.message || data[0]?.error?.message || t('saveFailed');
+        console.error('Submission failed', data[0]?.error);
+        alert(errorMsg);
+        return;
+      }
 
       setIsEditing(null);
       setIsCreating(false);
@@ -318,7 +336,7 @@ export default function LinksAdminPage() {
               </label>
               <input
                 required
-                type="url"
+                type="text"
                 value={selfData.url}
                 placeholder={t('siteUrlPlaceholder')}
                 onChange={(e) => setSelfData((p) => ({ ...p, url: e.target.value }))}
@@ -330,7 +348,7 @@ export default function LinksAdminPage() {
                 {t('avatarUrl')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={selfData.avatar}
                 placeholder={t('avatarUrlPlaceholder')}
                 onChange={(e) => setSelfData((p) => ({ ...p, avatar: e.target.value }))}
@@ -342,7 +360,7 @@ export default function LinksAdminPage() {
                 {t('screenshotUrl')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={selfData.screenshot}
                 placeholder={t('screenshotUrlPlaceholder')}
                 onChange={(e) => setSelfData((p) => ({ ...p, screenshot: e.target.value }))}
@@ -354,7 +372,7 @@ export default function LinksAdminPage() {
                 {t('rssUrl')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={selfData.rss}
                 placeholder={t('rssUrlPlaceholder')}
                 onChange={(e) => setSelfData((p) => ({ ...p, rss: e.target.value }))}
@@ -419,8 +437,9 @@ export default function LinksAdminPage() {
               </label>
               <input
                 required
-                type="url"
+                type="text"
                 value={formData.url}
+                placeholder={t('siteUrlPlaceholder')}
                 onChange={(e) => setFormData((p) => ({ ...p, url: e.target.value }))}
                 className="w-full rounded-md border border-[var(--portal-color-border)] bg-[var(--portal-color-bg)] px-3 py-2 text-sm"
               />
@@ -430,7 +449,7 @@ export default function LinksAdminPage() {
                 {t('rssUrlOptional')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={formData.rss}
                 placeholder={t('rssUrlPlaceholder')}
                 onChange={(e) => setFormData((p) => ({ ...p, rss: e.target.value }))}
@@ -453,8 +472,9 @@ export default function LinksAdminPage() {
                 {t('avatarUrlOptional')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={formData.avatar}
+                placeholder={t('avatarUrlPlaceholder')}
                 onChange={(e) => setFormData((p) => ({ ...p, avatar: e.target.value }))}
                 className="w-full rounded-md border border-[var(--portal-color-border)] bg-[var(--portal-color-bg)] px-3 py-2 text-sm"
               />
@@ -464,8 +484,9 @@ export default function LinksAdminPage() {
                 {t('screenshotUrlOptional')}
               </label>
               <input
-                type="url"
+                type="text"
                 value={formData.screenshot}
+                placeholder={t('screenshotUrlPlaceholder')}
                 onChange={(e) => setFormData((p) => ({ ...p, screenshot: e.target.value }))}
                 className="w-full rounded-md border border-[var(--portal-color-border)] bg-[var(--portal-color-bg)] px-3 py-2 text-sm"
               />

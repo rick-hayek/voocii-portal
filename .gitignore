@@ -50,6 +50,8 @@ meili-data/
 # Misc
 *.tgz
 *.log
+__pycache__/
+*.py[cod]
 
 **/blogs/*
 

@@ -2,6 +2,35 @@ import { z } from 'zod';
 import { sendLinkApprovedNotification } from '../../services/email';
 import { adminProcedure, router } from '../../trpc';
 
+/** Helper to validate URL (absolute http/https/data) or relative path (e.g. /uploads/...) */
+const isValidUrlOrPath = (val: string) => {
+  if (!val) return true;
+  const trimmed = val.trim();
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('../') ||
+    trimmed.startsWith('#')
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return ['http:', 'https:', 'data:'].includes(parsed.protocol);
+  } catch {
+    return !trimmed.includes(':') && !trimmed.includes(' ');
+  }
+};
+
+const urlOrPathSchema = z
+  .string()
+  .refine(isValidUrlOrPath, { message: 'Must be a valid URL or relative path' });
+
+const requiredUrlOrPathSchema = z
+  .string()
+  .min(1, 'URL is required')
+  .refine(isValidUrlOrPath, { message: 'Must be a valid URL or relative path' });
+
 export const adminLinkRouter = router({
   /** List all links (admin) */
   linkList: adminProcedure.query(({ ctx }) =>
@@ -23,10 +52,10 @@ export const adminLinkRouter = router({
     .input(
       z.object({
         name: z.string().min(1).max(200),
-        url: z.string().url(),
-        rss: z.string().optional().or(z.literal('')),
-        avatar: z.string().optional().or(z.literal('')),
-        screenshot: z.string().optional().or(z.literal('')),
+        url: requiredUrlOrPathSchema,
+        rss: urlOrPathSchema.optional().or(z.literal('')),
+        avatar: urlOrPathSchema.optional().or(z.literal('')),
+        screenshot: urlOrPathSchema.optional().or(z.literal('')),
         description: z.string().optional().or(z.literal('')),
       }),
     )
@@ -65,10 +94,10 @@ export const adminLinkRouter = router({
     .input(
       z.object({
         name: z.string().min(1).max(200),
-        url: z.string().url(),
-        rss: z.string().optional().or(z.literal('')),
-        avatar: z.string().url().optional().or(z.literal('')),
-        screenshot: z.string().url().optional().or(z.literal('')),
+        url: requiredUrlOrPathSchema,
+        rss: urlOrPathSchema.optional().or(z.literal('')),
+        avatar: urlOrPathSchema.optional().or(z.literal('')),
+        screenshot: urlOrPathSchema.optional().or(z.literal('')),
         description: z.string().optional().or(z.literal('')),
         category: z.string().default('default'),
         status: z.string().default('approved'),
@@ -98,10 +127,10 @@ export const adminLinkRouter = router({
       z.object({
         id: z.string(),
         name: z.string().min(1).max(200).optional(),
-        url: z.string().url().optional(),
-        rss: z.string().nullable().optional().or(z.literal('')),
-        avatar: z.string().url().nullable().optional().or(z.literal('')),
-        screenshot: z.string().url().nullable().optional().or(z.literal('')),
+        url: requiredUrlOrPathSchema.optional(),
+        rss: urlOrPathSchema.nullable().optional().or(z.literal('')),
+        avatar: urlOrPathSchema.nullable().optional().or(z.literal('')),
+        screenshot: urlOrPathSchema.nullable().optional().or(z.literal('')),
         description: z.string().nullable().optional().or(z.literal('')),
         category: z.string().optional(),
         status: z.string().optional(),

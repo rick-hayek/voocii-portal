@@ -32,6 +32,14 @@ AI_API_KEY = clean_env('AI_API_KEY')
 AI_API_BASE = clean_env('AI_API_BASE', 'https://api.openai.com/v1')
 AI_MODEL = clean_env('AI_MODEL', 'gpt-4o-mini')
 
+raw_limit = clean_env('TRENDING_FETCH_LIMIT', '100')
+try:
+    FETCH_LIMIT = int(raw_limit)
+    if FETCH_LIMIT <= 0:
+        FETCH_LIMIT = 100
+except (ValueError, TypeError):
+    FETCH_LIMIT = 100
+
 if not DATABASE_URL:
     print("Error: DATABASE_URL env variable not found.")
     sys.exit(1)
@@ -110,8 +118,9 @@ def main():
     print(f"--- AI Trending Fetcher ---")
     print(f"Target week: {monday.strftime('%Y-%m-%d')}")
     print(f"Compare week: {last_monday.strftime('%Y-%m-%d')}")
+    print(f"Fetch limit: {FETCH_LIMIT}")
     
-    # B. Fetch top 100 repositories from GitHub
+    # B. Fetch top repositories from GitHub
     half_year_ago = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=180)
     date_str = half_year_ago.strftime('%Y-%m-%d')
     
@@ -130,7 +139,8 @@ def main():
         
     def fetch_repos(terms):
         query = f"{terms} created:>{date_str}"
-        url = f"https://api.github.com/search/repositories?q={query}&sort=stars&order=desc&per_page=100"
+        per_page = min(max(FETCH_LIMIT, 1), 100)
+        url = f"https://api.github.com/search/repositories?q={query}&sort=stars&order=desc&per_page={per_page}"
         print(f"[GitHub API] Fetching from: {url}")
         res = requests.get(url, headers=headers)
         if res.status_code != 200:
@@ -151,8 +161,8 @@ def main():
     for r in repos1 + repos2 + repos3 + repos4:
         merged[r["id"]] = r
         
-    # Sort by stargazers desc and slice top 100
-    final_items = sorted(merged.values(), key=lambda x: x["stargazers_count"], reverse=True)[:100]
+    # Sort by stargazers desc and slice top FETCH_LIMIT
+    final_items = sorted(merged.values(), key=lambda x: x["stargazers_count"], reverse=True)[:FETCH_LIMIT]
     print(f"Successfully retrieved and merged {len(final_items)} candidate repositories.")
     
     # C. Database Connection
@@ -180,7 +190,7 @@ def main():
             created_at_str = repo["created_at"]
             created_at = datetime.datetime.strptime(created_at_str, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
             
-            print(f"[{idx+1}/100] Processing: {full_name} ({stars} stars)")
+            print(f"[{idx+1}/{len(final_items)}] Processing: {full_name} ({stars} stars)")
             
             # 1. Find last week's star count to calculate starsGrowth
             cur.execute(
