@@ -41,6 +41,9 @@ importers:
       '@portal/theme':
         specifier: workspace:*
         version: link:../../packages/theme
+      '@portal/workflow':
+        specifier: workspace:*
+        version: link:../../workflow
       '@tanstack/react-query':
         specifier: ^5.90.21
         version: 5.90.21(react@19.2.3)
@@ -156,6 +159,9 @@ importers:
       '@portal/shared':
         specifier: workspace:*
         version: link:../shared
+      '@portal/workflow':
+        specifier: workspace:*
+        version: link:../../workflow
       '@trpc/client':
         specifier: ^11.10.0
         version: 11.10.0(@trpc/server@11.10.0(typescript@5.9.3))(typescript@5.9.3)
@@ -227,6 +233,46 @@ importers:
       '@types/react':
         specifier: ^19
         version: 19.2.14
+
+  workflow:
+    dependencies:
+      '@portal/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@portal/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
+      '@portal/theme':
+        specifier: workspace:*
+        version: link:../packages/theme
+      '@trpc/server':
+        specifier: ^11.10.0
+        version: 11.10.0(typescript@5.9.3)
+      jose:
+        specifier: ^6.1.3
+        version: 6.1.3
+      react:
+        specifier: '>=18'
+        version: 19.2.3
+      react-dom:
+        specifier: '>=18'
+        version: 19.2.3(react@19.2.3)
+      superjson:
+        specifier: ^2.2.6
+        version: 2.2.6
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+    devDependencies:
+      '@types/node':
+        specifier: ^20
+        version: 20.19.33
+      '@types/react':
+        specifier: ^19
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.14)
 
 packages:
 

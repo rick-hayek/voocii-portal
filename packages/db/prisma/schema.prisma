@@ -345,3 +345,150 @@ model TrendingWeek {
   @@index([weekOf])
 }
 
+// ============ Product Promotion Workflow (wf_*) ============
+// Isolated logically from Portal core tables (no cross-module foreign keys).
+
+model WfTemplate {
+  id           String       @id @default(cuid())
+  slug         String?      @unique
+  userId       String?      // null = system preset template; non-null = user custom template
+  name         String
+  description  String?
+  formatType   String       // text | text_image | text_video
+  scenarioType String       // launch | release_update | feature | custom
+  systemPrompt String       @db.Text
+  inputSchema  Json?
+  outputSchema Json?
+  isSystem     Boolean      @default(false)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  campaigns    WfCampaign[]
+
+  @@index([userId])
+  @@index([formatType, scenarioType])
+  @@index([isSystem])
+  @@map("wf_templates")
+}
+
+model WfCampaign {
+  id                 String            @id @default(cuid())
+  userId             String            // logical owner ID (no FK to User)
+  title              String
+  templateId         String?
+  productName        String
+  productContext     String            @db.Text
+  customInstructions String?           @db.Text
+  tone               String?           // professional | geek | casual | storytelling
+  language           String            @default("zh") // zh | en | bilingual
+  targetPlatforms    String[]          @default(["x", "youtube"])
+  sourceProjectId    String?           // optional logical link to Portal Project (no FK)
+  status             String            @default("draft") // draft | generating | ready | archived
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  template           WfTemplate?       @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  assets             WfMediaAsset[]
+  generationRuns     WfGenerationRun[]
+  publishTargets     WfPublishTarget[]
+
+  @@index([userId, updatedAt])
+  @@index([templateId])
+  @@index([status])
+  @@map("wf_campaigns")
+}
+
+model WfMediaAsset {
+  id          String     @id @default(cuid())
+  userId      String     // logical owner ID (no FK to User)
+  campaignId  String
+  origin      String     @default("user_upload") // user_upload | ai_generated
+  assetRole   String     // screenshot | photo | demo_video | ai_image | ai_video | thumbnail
+  r2Key       String
+  publicUrl   String
+  fileName    String?
+  mimeType    String
+  fileSize    BigInt
+  durationSec Int?
+  width       Int?
+  height      Int?
+  aiPrompt    String?    @db.Text
+  createdAt   DateTime   @default(now())
+
+  campaign    WfCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([campaignId])
+  @@map("wf_media_assets")
+}
+
+model WfGenerationRun {
+  id               String            @id @default(cuid())
+  userId           String            // logical owner ID (no FK to User)
+  campaignId       String
+  parentRunId      String?           // optional previous run ID for snapshot-based refine
+  mode             String            @default("fresh") // fresh | refine
+  targetPlatform   String?           // null = all platforms; non-null = single-platform refine
+  instruction      String?           @db.Text
+  taskType         String            @default("copywriting") // copywriting | image_gen | video_gen
+  modelId          String
+  externalTaskId   String?
+  status           String            @default("running") // running | succeeded | failed
+  inputSnapshot    Json?
+  rawOutput        Json?
+  promptTokens     Int               @default(0)
+  completionTokens Int               @default(0)
+  errorMessage     String?           @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  campaign         WfCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  parentRun        WfGenerationRun?  @relation("RunRefinements", fields: [parentRunId], references: [id], onDelete: SetNull)
+  refinements      WfGenerationRun[] @relation("RunRefinements")
+  publishTargets   WfPublishTarget[]
+
+  @@index([userId])
+  @@index([campaignId, createdAt])
+  @@index([parentRunId])
+  @@map("wf_generation_runs")
+}
+
+model WfPublishTarget {
+  id              String          @id @default(cuid())
+  userId          String          // logical owner ID (no FK to User)
+  campaignId      String
+  generationRunId String
+  platform        String          // x | youtube | xiaohongshu | linkedin | markdown
+  adaptedContent  Json
+  deliveryMode    String          @default("manual_export") // manual_export | auto_api
+  status          String          @default("ready_to_export") // draft | ready_to_export | exported | published_manual | published_auto
+  externalPostUrl String?
+  publishedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  campaign        WfCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  generationRun   WfGenerationRun @relation(fields: [generationRunId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([campaignId, platform])
+  @@index([generationRunId])
+  @@map("wf_publish_targets")
+}
+
+model WfSetting {
+  id                 String   @id @default("default")
+  gatewayBaseUrl     String?
+  gatewayJwtIssuer   String?
+  gatewayJwtAudience String?
+  textModel          String?
+  imageModel         String?
+  videoModel         String?
+  updatedBy          String?  // logical admin userId (no FK to User)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("wf_settings")
+}
+

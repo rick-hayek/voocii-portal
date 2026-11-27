@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     '@portal/db',
     '@portal/shared',
     '@portal/theme',
+    '@portal/workflow',
   ],
   async rewrites() {
     return [

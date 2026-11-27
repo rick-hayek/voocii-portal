@@ -50,6 +50,12 @@ describe('@portal/db — Data Model Integrity', () => {
     'BookLike',
     'TrendingRepo',
     'TrendingWeek',
+    'WfTemplate',
+    'WfCampaign',
+    'WfMediaAsset',
+    'WfGenerationRun',
+    'WfPublishTarget',
+    'WfSetting',
   ];
 
   it.each(REQUIRED_MODELS)('Contains model %s', (model) => {
@@ -59,7 +65,37 @@ describe('@portal/db — Data Model Integrity', () => {
 
   it('Total data models matches schema', () => {
     const modelMatches = schema.match(/model\s+\w+\s+\{/g);
-    expect(modelMatches).toHaveLength(21);
+    expect(modelMatches).toHaveLength(27);
+  });
+
+  it('Workflow models use wf_* table prefix and avoid foreign keys to Portal User/Project', () => {
+    const wfModels = [
+      'WfTemplate',
+      'WfCampaign',
+      'WfMediaAsset',
+      'WfGenerationRun',
+      'WfPublishTarget',
+      'WfSetting',
+    ];
+    for (const modelName of wfModels) {
+      const block = extractModelBlock(schema, modelName);
+      expect(block).toContain('@@map("wf_');
+      const codeOnly = block.replace(/\/\/.*$/gm, '');
+      expect(codeOnly).not.toMatch(/\bUser\b/);
+      expect(codeOnly).not.toMatch(/\bProject\b/);
+    }
+
+    const runBlock = extractModelBlock(schema, 'WfGenerationRun');
+    for (const field of [
+      'parentRunId',
+      'mode',
+      'targetPlatform',
+      'instruction',
+      'promptTokens',
+      'completionTokens',
+    ]) {
+      expect(runBlock).toContain(field);
+    }
   });
 });
 

@@ -18,6 +18,10 @@ export default defineConfig({
       '@portal/theme': path.resolve(__dirname, 'packages/theme/src'),
       '@portal/db': path.resolve(__dirname, 'packages/db/src'),
       '@portal/api': path.resolve(__dirname, 'packages/api/src'),
+      '@portal/workflow/core': path.resolve(__dirname, 'workflow/src/core'),
+      '@portal/workflow/server': path.resolve(__dirname, 'workflow/src/server'),
+      '@portal/workflow/ui': path.resolve(__dirname, 'workflow/src/ui'),
+      '@portal/workflow': path.resolve(__dirname, 'workflow/src'),
     },
   },
 });

@@ -15,7 +15,9 @@
     "signOut": "Sign Out",
     "signIn": "Sign In",
     "account": "Account",
+    "aiWorkspace": "AI Workspace",
     "trending": "AI Trending",
+    "workflow": "Workflow",
     "tableOfContents": "On this page"
   },
   "Themes": {
@@ -617,6 +619,7 @@
       "trending": "AI Trending",
       "about": "About",
       "analytics": "Analytics",
+      "workflow": "Workflow",
       "settings": "Settings"
     },
     "layout": {

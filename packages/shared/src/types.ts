@@ -79,11 +79,18 @@ export interface RouteConfig {
   icon?: string;
 }
 
+export interface NavSubItem {
+  label: string;
+  href: string;
+  icon?: string;
+}
+
 export interface NavItem {
   label: string;
   href: string;
   icon?: string;
   order?: number;
+  children?: NavSubItem[];
 }
 
 export interface WidgetConfig {

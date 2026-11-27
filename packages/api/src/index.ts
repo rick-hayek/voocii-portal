@@ -1,3 +1,4 @@
+import { workflowRouter } from '@portal/workflow/server';
 import { aboutRouter } from './routers/about';
 import { adminRouter } from './routers/admin';
 import { analyticsRouter } from './routers/analytics';
@@ -16,8 +17,9 @@ import { searchRouter } from './routers/search';
 import { trendingRouter } from './routers/trending';
 import { router } from './trpc';
 
-export { createCallerFactory, createContext } from './trpc';
 export * from './services/email';
+export { createCallerFactory, createContext } from './trpc';
+export { uploadToR2 } from './utils/r2';
 
 export const appRouter = router({
   post: postRouter,
@@ -36,6 +38,7 @@ export const appRouter = router({
   attachment: attachmentRouter,
   trending: trendingRouter,
   about: aboutRouter,
+  workflow: workflowRouter,
 });
 
 export type AppRouter = typeof appRouter;

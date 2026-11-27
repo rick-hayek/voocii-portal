@@ -22,6 +22,7 @@ const navItems = [
   { href: '/admin/trending', key: 'trending', icon: '🔥' },
   { href: '/admin/about', key: 'about', icon: '👤' },
   { href: '/admin/analytics', key: 'analytics', icon: '📈' },
+  { href: '/admin/workflow', key: 'workflow', icon: '🤖' },
   { href: '/admin/settings', key: 'settings', icon: '⚙️' },
 ];
 
@@ -166,4 +167,3 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     </div>
   );
 }
-

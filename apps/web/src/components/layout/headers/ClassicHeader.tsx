@@ -1,18 +1,7 @@
 'use client';
 
 import type { NavItem } from '@portal/shared';
-import {
-  Book,
-  Briefcase,
-  FileText,
-  Flame,
-  Globe,
-  Home,
-  Link2,
-  Settings,
-  User,
-  Wrench,
-} from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -21,31 +10,7 @@ import { UserMenu } from '../../auth/UserMenu';
 import { SearchDialog } from '../../search/SearchDialog';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { ThemeSwitcher } from '../ThemeSwitcher';
-
-const getNavIcon = (href: string) => {
-  switch (href) {
-    case '/':
-      return <Home className="h-4 w-4 shrink-0" />;
-    case '/blog':
-      return <FileText className="h-4 w-4 shrink-0" />;
-    case '/trending':
-      return <Flame className="h-4 w-4 shrink-0" />;
-    case '/portfolio':
-      return <Briefcase className="h-4 w-4 shrink-0" />;
-    case '/books':
-      return <Book className="h-4 w-4 shrink-0" />;
-    case '/links':
-      return <Link2 className="h-4 w-4 shrink-0" />;
-    case '/tools':
-      return <Wrench className="h-4 w-4 shrink-0" />;
-    case '/about':
-      return <User className="h-4 w-4 shrink-0" />;
-    case '/admin':
-      return <Settings className="h-4 w-4 shrink-0" />;
-    default:
-      return <Globe className="h-4 w-4 shrink-0" />;
-  }
-};
+import { getNavIcon, isNavItemActive, NavDropdownItem, translateNavLabel } from './NavDropdownItem';
 
 export interface HeaderProps {
   siteTitle: string;
@@ -85,6 +50,9 @@ export function ClassicHeader({ siteTitle, navItems }: HeaderProps) {
     }
     if (cleanPath.startsWith('/tools/') && cleanPath !== '/tools') {
       return { href: '/tools', labelKey: 'tools' };
+    }
+    if (cleanPath.startsWith('/workflow/') && cleanPath !== '/workflow') {
+      return { href: '/workflow', labelKey: 'workflow' };
     }
     return null;
   };
@@ -227,23 +195,19 @@ export function ClassicHeader({ siteTitle, navItems }: HeaderProps) {
           {/* Desktop Nav Links */}
           <nav ref={navRef} className="hidden items-center gap-4 lg:gap-8 md:flex shrink-0">
             {displayNavItems.map((item) => {
-              const labelKey = item.label.toLowerCase() as any;
-              const translatedLabel = t.has(labelKey) ? t(labelKey) : item.label;
-              const isActive =
-                item.href === '/'
-                  ? pathname === '/'
-                  : pathname === item.href || pathname.startsWith(item.href + '/');
-
+              const translatedLabel = translateNavLabel(t, item.label);
               return (
-                <Link
+                <NavDropdownItem
                   key={item.href}
-                  href={item.href as any}
-                  className={`transition-colors whitespace-nowrap ${navLinkTextClass} ${
-                    isActive ? navLinkActiveClass : navLinkInactiveClass
-                  }`}
-                >
-                  {translatedLabel}
-                </Link>
+                  item={item}
+                  pathname={pathname}
+                  translatedLabel={translatedLabel}
+                  t={t}
+                  variant="classic"
+                  linkTextClass={navLinkTextClass}
+                  activeClass={navLinkActiveClass}
+                  inactiveClass={navLinkInactiveClass}
+                />
               );
             })}
           </nav>
@@ -303,25 +267,45 @@ export function ClassicHeader({ siteTitle, navItems }: HeaderProps) {
               {displayNavItems
                 .filter((item) => !(isAdmin && item.href === '/admin'))
                 .map((item) => {
-                  const labelKey = item.label.toLowerCase() as any;
-                  const translatedLabel = t.has(labelKey) ? t(labelKey) : item.label;
-                  const isActive =
-                    item.href === '/'
-                      ? pathname === '/'
-                      : pathname === item.href || pathname.startsWith(item.href + '/');
+                  const translatedLabel = translateNavLabel(t, item.label);
+                  const isActive = isNavItemActive(item, pathname);
 
                   return (
-                    <Link
-                      key={item.href}
-                      href={item.href as any}
-                      className={`flex items-center gap-3 px-3 py-2 text-sm transition-colors ${drawerNavLinkClass} ${
-                        isActive ? drawerNavLinkActiveClass : drawerNavLinkInactiveClass
-                      }`}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      {getNavIcon(item.href)}
-                      <span>{translatedLabel}</span>
-                    </Link>
+                    <div key={item.href}>
+                      <Link
+                        href={item.href as any}
+                        className={`flex items-center gap-3 px-3 py-2 text-sm transition-colors ${drawerNavLinkClass} ${
+                          isActive ? drawerNavLinkActiveClass : drawerNavLinkInactiveClass
+                        }`}
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        {getNavIcon(item.href)}
+                        <span>{translatedLabel}</span>
+                      </Link>
+                      {item.children && item.children.length > 0 && (
+                        <div className="ml-6 mt-0.5 flex flex-col gap-0.5 border-l border-[var(--portal-color-border)] pl-3">
+                          {item.children.map((child) => {
+                            const childActive =
+                              pathname === child.href || pathname.startsWith(`${child.href}/`);
+                            return (
+                              <Link
+                                key={child.href}
+                                href={child.href as any}
+                                className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs transition-colors ${drawerNavLinkClass} ${
+                                  childActive
+                                    ? drawerNavLinkActiveClass
+                                    : drawerNavLinkInactiveClass
+                                }`}
+                                onClick={() => setMobileOpen(false)}
+                              >
+                                {getNavIcon(child.href)}
+                                <span>{translateNavLabel(t, child.label)}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
             </nav>

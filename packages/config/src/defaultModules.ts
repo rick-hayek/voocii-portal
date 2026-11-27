@@ -15,7 +15,18 @@ export function registerDefaultModules() {
     icon: '🔥',
     version: '1.0.0',
     routes: [{ path: '/trending', label: 'AI Trending' }],
-    navItems: [{ label: 'Trending', href: '/trending', icon: '🔥', order: 2 }],
+    navItems: [
+      {
+        label: 'aiWorkspace',
+        href: '/trending',
+        icon: '🔥',
+        order: 2,
+        children: [
+          { label: 'Trending', href: '/trending', icon: '🔥' },
+          { label: 'Workflow', href: '/workflow', icon: '⚡' },
+        ],
+      },
+    ],
   });
   registerModule({
     id: 'portfolio',

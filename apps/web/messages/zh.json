@@ -15,7 +15,9 @@
     "signOut": "退出登录",
     "signIn": "登录",
     "account": "账号中心",
+    "aiWorkspace": "AI 工作台",
     "trending": "AI 热榜",
+    "workflow": "工作流",
     "tableOfContents": "目录"
   },
   "Themes": {
@@ -617,6 +619,7 @@
       "trending": "AI 热榜",
       "about": "关于我",
       "analytics": "数据统计",
+      "workflow": "工作流配置",
       "settings": "系统设置"
     },
     "layout": {

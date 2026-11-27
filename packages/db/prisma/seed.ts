@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { seedWorkflowTemplates } from './seedWorkflow';
 
 const prisma = new PrismaClient();
 
@@ -7,6 +8,11 @@ async function main() {
   console.log('🌱 Seeding database…');
 
   // Clean existing data
+  await prisma.wfPublishTarget.deleteMany();
+  await prisma.wfGenerationRun.deleteMany();
+  await prisma.wfMediaAsset.deleteMany();
+  await prisma.wfCampaign.deleteMany();
+  await prisma.wfTemplate.deleteMany();
   await prisma.postTag.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.guestbookEntry.deleteMany();
@@ -479,6 +485,9 @@ const elapsedMs = Date.now() - startTime;
   } catch (err: any) {
     console.warn('  ⚠️ MeiliSearch sync skipped:', err.message || err);
   }
+
+  const wfCount = await seedWorkflowTemplates(prisma);
+  console.log(`  ✓ Workflow Templates: ${wfCount}`);
 
   console.log('\n✅ Seed complete!');
 }
