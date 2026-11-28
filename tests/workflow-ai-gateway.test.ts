@@ -43,11 +43,42 @@ describe('Workflow — AI Gateway JWT & URL Normalization', () => {
     const verified = await verifyGatewayJwt(token, { secret });
     expect(verified.payload.sub).toBe('user_42');
     expect(verified.payload.role).toBe('vip');
+    expect(verified.payload.app_source).toBe('voocii.com');
     expect(verified.payload.iss).toBeUndefined();
     expect(verified.payload.aud).toBeUndefined();
     expect(verified.payload.exp).toBeDefined();
     expect(verified.payload.iat).toBeDefined();
     expect((verified.payload.exp ?? 0) - (verified.payload.iat ?? 0)).toBe(300);
+  });
+
+  it('normalizes custom appSource, omits when explicitly cleared, and rejects invalid format', async () => {
+    const secret = 'test-shared-gateway-secret-at-least-32-chars';
+    const customToken = await signGatewayJwt({
+      userId: 'user_42',
+      role: 'viewer',
+      appSource: ' Voocii_Web:v1 ',
+      secret,
+    });
+    const verifiedCustom = await verifyGatewayJwt(customToken, { secret });
+    expect(verifiedCustom.payload.app_source).toBe('voocii_web:v1');
+
+    const omittedToken = await signGatewayJwt({
+      userId: 'user_42',
+      role: 'viewer',
+      appSource: null,
+      secret,
+    });
+    const verifiedOmitted = await verifyGatewayJwt(omittedToken, { secret });
+    expect(verifiedOmitted.payload.app_source).toBeUndefined();
+
+    await expect(
+      signGatewayJwt({
+        userId: 'user_42',
+        role: 'viewer',
+        appSource: 'invalid source!',
+        secret,
+      }),
+    ).rejects.toThrow(AIGatewayError);
   });
 
   it('includes iss and aud when non-empty', async () => {
@@ -144,12 +175,16 @@ describe('Workflow — QuotaPort & Gateway Error Mapping', () => {
   };
 
   it('queries GET /v1/user/quota and parses remaining tokens', async () => {
+    const secret = 'test-shared-gateway-secret-at-least-32-chars';
     const client = createAIGatewayClient({
       baseUrl: 'https://ai.example.com/v1/',
-      jwtSecret: 'test-shared-gateway-secret-at-least-32-chars',
+      jwtSecret: secret,
       fetchImpl: async (url, init) => {
         expect(url).toBe('https://ai.example.com/v1/user/quota');
-        expect((init?.headers as Record<string, string>).Authorization).toMatch(/^Bearer /);
+        const authHeader = (init?.headers as Record<string, string>).Authorization;
+        expect(authHeader).toMatch(/^Bearer /);
+        const verified = await verifyGatewayJwt(authHeader.slice(7), { secret });
+        expect(verified.payload.app_source).toBe('voocii.com');
         return new Response(
           JSON.stringify({ remainingTokens: 98500, usedTokens: 1500, totalTokens: 100000 }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -227,17 +262,17 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
         findUnique: async ({ where }: { where: { id: string } }) =>
           where.id === 'cmp_1'
             ? {
-                id: 'cmp_1',
-                userId: 'user_a',
-                productName: 'Voocii',
-                productContext: 'Product context',
-                customInstructions: null,
-                tone: 'geek',
-                language: 'zh',
-                targetPlatforms: ['x'],
-                template: null,
-                assets: [],
-              }
+              id: 'cmp_1',
+              userId: 'user_a',
+              productName: 'Voocii',
+              productContext: 'Product context',
+              customInstructions: null,
+              tone: 'geek',
+              language: 'zh',
+              targetPlatforms: ['x'],
+              template: null,
+              assets: [],
+            }
             : null,
         update: async ({ data }: { data: { status: string } }) => {
           campaignStatus = data.status;

@@ -12,6 +12,7 @@ import {
 
 export interface AIGatewayClientConfig {
   baseUrl?: string;
+  appSource?: string | null;
   jwtSecret?: string;
   jwtIssuer?: string;
   jwtAudience?: string;
@@ -314,6 +315,7 @@ export function createAIGatewayClient(
     return signGatewayJwt({
       userId: user.id,
       role: user.role,
+      appSource: config.appSource,
       secret: config.jwtSecret,
       issuer: config.jwtIssuer,
       audience: config.jwtAudience,

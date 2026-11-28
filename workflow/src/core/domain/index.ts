@@ -1,9 +1,11 @@
 export {
   mapPortalRoleToGatewayRole,
+  normalizeAppSource,
   normalizeGatewayBaseUrl,
   type SignGatewayJwtInput,
   signGatewayJwt,
   verifyGatewayJwt,
+  WORKFLOW_GATEWAY_APP_SOURCE,
 } from './gateway-jwt';
 export {
   formatPlatformContentForCopy,
