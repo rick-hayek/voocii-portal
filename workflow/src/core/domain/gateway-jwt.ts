@@ -62,6 +62,7 @@ export async function signGatewayJwt(input: SignGatewayJwtInput): Promise<string
   const jwt = new SignJWT({ role: gatewayRole })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(input.userId)
+    .setJti(crypto.randomUUID())
     .setIssuedAt()
     .setExpirationTime(input.expiresIn ?? '5m');
 
