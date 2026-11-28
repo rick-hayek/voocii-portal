@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [1.0.9] - 2026-11-28
+
+### Added
+- **AI Marketing Workflow Module (`@portal/workflow`)**: Introduce a standalone `workflow/` workspace package integrated into `apps/web` (`/workflow`, `/workflow/[id]`, `/workflow/templates`, `/admin/workflow`) and `/api/workflow/*` endpoints (`health`, `quota`, `templates`, `campaigns`, `assets`, `generate`, `publish-targets`, `upload/presign`, `upload/image`, `admin/settings`, `admin/models`), complete with Vitest test suites (`tests/workflow-*.test.ts`).
+- **Workflow Studio & Multi-Platform Export**: Add `CampaignsView`, `StudioWorkspace`, `TemplatesView`, `ExportPanel`, and `WorkflowAdminView` UI components, along with preset promotion templates (`SYSTEM_WORKFLOW_TEMPLATES`), prompt building, snapshot-based refinement runs, and platform copy/title validators (`validateXPostLength`, `validateYouTubeTitle`, `formatPlatformContentForCopy`).
+- **Workflow Database Schema & Seeds**: Add `WfTemplate`, `WfCampaign`, `WfMediaAsset`, `WfGenerationRun`, `WfPublishTarget`, and `WfSetting` Prisma models with migrations and `seedWorkflow.ts`.
+- **AI Gateway Client & JWT Auth**: Implement `AIGatewayClient` with short-lived HS256 JWT signing (`signGatewayJwt`), `jti` (`crypto.randomUUID()`) claim generation, and normalized `app_source` claim validation (defaulting to `voocii.com`).
+- **Dropdown Navigation Support**: Add `NavSubItem` / `NavItem.children` and `NavDropdownItem` to `ClassicHeader` and `MetroHeader`, grouping `Trending` and `Workflow` under the `aiWorkspace` navigation menu.
+- **Environment Configuration**: Add `WF_AI_GATEWAY_JWT_SECRET` and transactional email variables (`EMAIL_SERVICE_DOMAIN`, `EMAIL_SERVICE_SENDER_NAME`, `EMAIL_SERVICE_SENDER_ADDRESS`, `EMAIL_SERVICE_BASE_URL`, `EMAIL_SERVICE_API_KEY`) to `turbo.json` `globalEnv`.
+
+## [1.0.8] - 2026-11-19
+
+### Added
+- **Relative Path Support for Friend Links**: Allow relative paths (`/`, `./`, `../`, `#`) in addition to `http`/`https`/`data` URLs for link `url`, `rss`, `avatar`, and `screenshot` fields in `admin.linkRouter`, updating admin form inputs from `type="url"` to `type="text"` with localized placeholder hints.
+- **macOS LaunchAgent & Scheduler Enhancements**: Add `schedule/com.portal.fetch-trending.plist` (Sundays at 10:00 and 22:00) and `LaunchAgent` documentation in `schedule/README.md`, support configurable `TRENDING_FETCH_LIMIT` in `schedule/fetch_trending.py`, and add `PATH` setup, execution timing/exit trap logging, and unbuffered Python output (`python -u`) in `schedule/run.sh`.
+
+### Fixed & Improved
+- **Admin Links Error Feedback**: Surface HTTP/tRPC error responses with explicit alerts when saving self-link settings or creating/updating links in `/admin/links`.
+
 ## [1.0.7] - 2026-09-11
 
 ### Added
