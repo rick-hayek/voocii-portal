@@ -167,6 +167,7 @@ describe('Workflow — End-to-End P0 MVP Smoke Flow', () => {
         findUnique: async () => ({
           id: 'default',
           gatewayBaseUrl: 'https://ai.voocii.com/v1',
+          gatewayAppSource: null,
           gatewayJwtIssuer: null,
           gatewayJwtAudience: null,
           textModel: 'qwen3.8-max-0902',

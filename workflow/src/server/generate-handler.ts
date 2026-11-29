@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@portal/db';
 import { z } from 'zod';
+import { resolveGatewayAppSource } from '../core/domain/gateway-jwt';
 import { buildWorkflowPromptMessages, parseGenerationOutput } from '../core/domain/prompt-builder';
 import { AIGatewayError, type AIGatewayPort } from '../core/ports/ai-gateway';
 import { type AuthPort, WorkflowAuthError, type WorkflowUser } from '../core/ports/auth';
@@ -19,19 +20,57 @@ const generateRequestSchema = z.object({
   parentRunId: z.string().min(1).optional(),
 });
 
+export interface WorkflowGenerateRateLimit {
+  windowMs: number;
+  maxRequests: number;
+}
+
 export interface WorkflowGenerateDeps {
   auth: AuthPort;
   prisma?: PrismaClient;
   aiGateway?: AIGatewayPort;
   heartbeatIntervalMs?: number;
+  rateLimit?: WorkflowGenerateRateLimit | false;
 }
 
-function jsonError(body: Record<string, unknown>, status: number): Response {
+const DEFAULT_GENERATE_RATE_LIMIT: WorkflowGenerateRateLimit = {
+  windowMs: 60_000,
+  maxRequests: 10,
+};
+
+const userGenerateTimestamps = new Map<string, number[]>();
+
+function checkGenerateRateLimit(
+  userId: string,
+  limit: WorkflowGenerateRateLimit,
+): { allowed: true } | { allowed: false; retryAfterSec: number } {
+  const now = Date.now();
+  const windowStart = now - limit.windowMs;
+  const recent = (userGenerateTimestamps.get(userId) ?? []).filter((ts) => ts > windowStart);
+
+  if (recent.length >= limit.maxRequests) {
+    const oldest = recent[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + limit.windowMs - now) / 1000));
+    userGenerateTimestamps.set(userId, recent);
+    return { allowed: false, retryAfterSec };
+  }
+
+  recent.push(now);
+  userGenerateTimestamps.set(userId, recent);
+  return { allowed: true };
+}
+
+function jsonError(
+  body: Record<string, unknown>,
+  status: number,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...extraHeaders,
     },
   });
 }
@@ -58,6 +97,23 @@ export async function handleGenerateRequest(
     return jsonError({ error: 'Prisma client is not configured', code: 'CONFIG_ERROR' }, 500);
   }
   const prisma = deps.prisma;
+
+  if (deps.rateLimit !== false) {
+    const rateCheck = checkGenerateRateLimit(
+      user.id,
+      deps.rateLimit ?? DEFAULT_GENERATE_RATE_LIMIT,
+    );
+    if (!rateCheck.allowed) {
+      return jsonError(
+        {
+          error: `请求过于频繁，请在 ${rateCheck.retryAfterSec} 秒后重试`,
+          code: 'RATE_LIMIT_EXCEEDED',
+        },
+        429,
+        { 'Retry-After': String(rateCheck.retryAfterSec) },
+      );
+    }
+  }
 
   let rawBody: unknown;
   try {
@@ -144,6 +200,7 @@ export async function handleGenerateRequest(
     where: { id: 'default' },
     select: {
       gatewayBaseUrl: true,
+      gatewayAppSource: true,
       gatewayJwtIssuer: true,
       gatewayJwtAudience: true,
       textModel: true,
@@ -172,37 +229,14 @@ export async function handleGenerateRequest(
     );
   }
 
-  const run = await prisma.wfGenerationRun.create({
-    data: {
-      userId: user.id,
-      campaignId: campaign.id,
-      parentRunId: input.parentRunId ?? null,
-      mode: input.mode,
-      targetPlatform: input.targetPlatform ?? null,
-      instruction: input.instruction ?? null,
-      taskType: 'copywriting',
-      modelId,
-      status: 'running',
-      inputSnapshot: {
-        mode: input.mode,
-        targetPlatform: input.targetPlatform ?? null,
-        targetPlatforms: activePlatforms,
-        instruction: input.instruction ?? null,
-        imageUrls,
-        messages,
-      } as unknown as Prisma.InputJsonValue,
-    },
-  });
-
-  await prisma.wfCampaign.update({
-    where: { id: campaign.id },
-    data: { status: 'generating' },
-  });
-
   const aiGateway =
     deps.aiGateway ??
     createAIGatewayClient({
       baseUrl: setting?.gatewayBaseUrl ?? undefined,
+      appSource: resolveGatewayAppSource({
+        configuredAppSource: setting?.gatewayAppSource,
+        request: req,
+      }),
       jwtIssuer: setting?.gatewayJwtIssuer ?? undefined,
       jwtAudience: setting?.gatewayJwtAudience ?? undefined,
       defaultTextModel: modelId,
@@ -223,7 +257,7 @@ export async function handleGenerateRequest(
       };
 
       // Immediately notify client while upstream model starts thinking
-      safeEnqueue(formatSseEvent('status', { stage: 'thinking', runId: run.id, modelId }));
+      safeEnqueue(formatSseEvent('status', { stage: 'thinking', modelId }));
 
       const heartbeat = setInterval(() => {
         safeEnqueue(': ping\n\n');
@@ -250,12 +284,40 @@ export async function handleGenerateRequest(
           }
         }
 
+        if (req.signal.aborted) {
+          throw new Error('Generation aborted by client');
+        }
+        if (!fullText.trim()) {
+          throw new AIGatewayError(
+            'AI Gateway returned empty generation output',
+            502,
+            'GATEWAY_ERROR',
+            'empty_output',
+          );
+        }
+
         const parsedOutput = parseGenerationOutput(fullText, activePlatforms);
 
-        await prisma.wfGenerationRun.update({
-          where: { id: run.id },
+        // Persist run, targets, and campaign status only after generation succeeds
+        const run = await prisma.wfGenerationRun.create({
           data: {
+            userId: user.id,
+            campaignId: campaign.id,
+            parentRunId: input.parentRunId ?? null,
+            mode: input.mode,
+            targetPlatform: input.targetPlatform ?? null,
+            instruction: input.instruction ?? null,
+            taskType: 'copywriting',
+            modelId,
             status: 'succeeded',
+            inputSnapshot: {
+              mode: input.mode,
+              targetPlatform: input.targetPlatform ?? null,
+              targetPlatforms: activePlatforms,
+              instruction: input.instruction ?? null,
+              imageUrls,
+              messages,
+            } as unknown as Prisma.InputJsonValue,
             rawOutput: parsedOutput as unknown as Prisma.InputJsonValue,
             promptTokens,
             completionTokens,
@@ -303,26 +365,7 @@ export async function handleGenerateRequest(
               ? 'Generation aborted by client'
               : 'Generation failed';
 
-        await prisma.wfGenerationRun
-          .update({
-            where: { id: run.id },
-            data: {
-              status: 'failed',
-              errorMessage: message,
-              promptTokens,
-              completionTokens,
-            },
-          })
-          .catch(() => {});
-
-        await prisma.wfCampaign
-          .update({
-            where: { id: campaign.id },
-            data: { status: 'draft' },
-          })
-          .catch(() => {});
-
-        safeEnqueue(formatSseEvent('error', { runId: run.id, status, code, message }));
+        safeEnqueue(formatSseEvent('error', { status, code, message }));
       } finally {
         clearInterval(heartbeat);
         if (!closed) {

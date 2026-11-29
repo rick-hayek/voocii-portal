@@ -1,3 +1,5 @@
+import { prisma } from '@portal/db';
+import { loadWorkflowCampaignsInitialData } from '@portal/workflow/server';
 import { CampaignsView } from '@portal/workflow/ui';
 import { workflowAuthPort } from '@/adapters/workflow-bridge';
 
@@ -8,7 +10,22 @@ export default async function WorkflowPage({ params }: { params: Promise<{ local
   const signInHref = `${signInBase}?callbackUrl=${encodeURIComponent(basePath)}`;
   const user = await workflowAuthPort.getCurrentUser();
 
+  let initialData: Awaited<ReturnType<typeof loadWorkflowCampaignsInitialData>> | undefined;
+  if (user && workflowAuthPort.isRoleAllowed(user.role)) {
+    try {
+      initialData = await loadWorkflowCampaignsInitialData(prisma, user);
+    } catch (err) {
+      console.error('[workflow/page] Failed to prefetch campaigns/templates on SSR:', err);
+    }
+  }
+
   return (
-    <CampaignsView basePath={basePath} isAuthenticated={Boolean(user)} signInHref={signInHref} />
+    <CampaignsView
+      basePath={basePath}
+      isAuthenticated={Boolean(user)}
+      signInHref={signInHref}
+      initialCampaigns={initialData?.campaigns}
+      initialTemplates={initialData?.templates}
+    />
   );
 }

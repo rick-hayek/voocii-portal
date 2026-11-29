@@ -480,6 +480,7 @@ model WfPublishTarget {
 model WfSetting {
   id                 String   @id @default("default")
   gatewayBaseUrl     String?
+  gatewayAppSource   String?
   gatewayJwtIssuer   String?
   gatewayJwtAudience String?
   textModel          String?

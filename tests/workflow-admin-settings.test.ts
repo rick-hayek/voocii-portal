@@ -193,6 +193,7 @@ describe('Workflow Admin — /v1/admin/models & Settings', () => {
     let row: {
       id: string;
       gatewayBaseUrl: string | null;
+      gatewayAppSource: string | null;
       gatewayJwtIssuer: string | null;
       gatewayJwtAudience: string | null;
       textModel: string | null;
@@ -226,6 +227,7 @@ describe('Workflow Admin — /v1/admin/models & Settings', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           gatewayBaseUrl: 'https://ai.voocii.com/v1/',
+          gatewayAppSource: ' Voocii.com ',
           gatewayJwtIssuer: 'https://voocii.com',
           gatewayJwtAudience: 'https://ai.voocii.com',
           textModel: 'qwen4-max',
@@ -240,6 +242,7 @@ describe('Workflow Admin — /v1/admin/models & Settings', () => {
       ok: boolean;
       settings: {
         gatewayBaseUrl: string;
+        gatewayAppSource: string | null;
         gatewayJwtIssuer: string;
         gatewayJwtAudience: string;
         textModel: string;
@@ -249,11 +252,22 @@ describe('Workflow Admin — /v1/admin/models & Settings', () => {
     };
     expect(putJson.ok).toBe(true);
     expect(putJson.settings.gatewayBaseUrl).toBe('https://ai.voocii.com/v1');
+    expect(putJson.settings.gatewayAppSource).toBe('voocii.com');
     expect(putJson.settings.gatewayJwtIssuer).toBe('https://voocii.com');
     expect(putJson.settings.gatewayJwtAudience).toBe('https://ai.voocii.com');
     expect(putJson.settings.textModel).toBe('qwen4-max');
     expect(putJson.settings.imageModel).toBe('flux-pro');
     expect(putJson.settings.videoModel).toBeNull();
+
+    const invalidSourceRes = await handleAdminSettings(
+      new Request('http://localhost/api/workflow/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gatewayAppSource: 'bad source!' }),
+      }),
+      { auth: adminPort, prisma },
+    );
+    expect(invalidSourceRes.status).toBe(400);
 
     const getRes = await handleAdminSettings(
       new Request('http://localhost/api/workflow/admin/settings'),
@@ -304,6 +318,7 @@ describe('Workflow Admin — /v1/admin/models & Settings', () => {
         findUnique: async () => ({
           id: 'default',
           gatewayBaseUrl: 'https://ai.voocii.com/v1',
+          gatewayAppSource: null,
           gatewayJwtIssuer: null,
           gatewayJwtAudience: null,
           textModel: null,

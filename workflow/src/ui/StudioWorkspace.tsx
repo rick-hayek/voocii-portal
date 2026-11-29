@@ -14,6 +14,7 @@ import {
   type WfPublishTargetDto,
   type WfTemplateDto,
 } from './types';
+import { WorkflowSelect } from './WorkflowSelect';
 
 export interface StudioWorkspaceProps {
   campaignId: string;
@@ -82,11 +83,10 @@ export function StudioWorkspace({
     );
     setProductContext(detail.productContext);
     setCustomInstructions(detail.customInstructions ?? '');
-    if (detail.generationRuns.length > 0) {
+    const succeededRuns = detail.generationRuns.filter((r) => r.status === 'succeeded');
+    if (succeededRuns.length > 0) {
       setSelectedRunId((prev) =>
-        prev && detail.generationRuns.some((r) => r.id === prev)
-          ? prev
-          : detail.generationRuns[0]!.id,
+        prev && succeededRuns.some((r) => r.id === prev) ? prev : succeededRuns[0]!.id,
       );
     }
   }, []);
@@ -134,15 +134,18 @@ export function StudioWorkspace({
     };
   }, [loadWorkspace]);
 
+  const succeededRuns = useMemo(() => {
+    if (!campaign) return [];
+    return campaign.generationRuns.filter((r) => r.status === 'succeeded');
+  }, [campaign]);
+
   const selectedRun: WfGenerationRunDto | null = useMemo(() => {
-    if (!campaign || campaign.generationRuns.length === 0) return null;
+    if (succeededRuns.length === 0) return null;
     if (selectedRunId) {
-      return (
-        campaign.generationRuns.find((r) => r.id === selectedRunId) ?? campaign.generationRuns[0]!
-      );
+      return succeededRuns.find((r) => r.id === selectedRunId) ?? succeededRuns[0]!;
     }
-    return campaign.generationRuns[0]!;
-  }, [campaign, selectedRunId]);
+    return succeededRuns[0]!;
+  }, [succeededRuns, selectedRunId]);
 
   const togglePlatform = (platformId: string) => {
     setTargetPlatforms((prev) => {
@@ -575,69 +578,68 @@ export function StudioWorkspace({
 
               <div>
                 <label
+                  id="wf-studio-template-label"
                   htmlFor="wf-studio-template"
                   className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
                 >
                   预设模版
                 </label>
-                <select
+                <WorkflowSelect
                   id="wf-studio-template"
+                  labelId="wf-studio-template-label"
+                  variant="background"
                   value={templateId}
-                  onChange={(e) => setTemplateId(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-sm outline-none focus:border-[var(--portal-color-primary)]"
-                >
-                  <option value="">不使用模版</option>
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.name} ({FORMAT_LABELS[tpl.formatType] ?? tpl.formatType} ·{' '}
-                      {SCENARIO_LABELS[tpl.scenarioType] ?? tpl.scenarioType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTemplateId}
+                  className="py-1.5"
+                  options={[
+                    { value: '', label: '不使用模版' },
+                    ...templates.map((tpl) => ({
+                      value: tpl.id,
+                      label: tpl.name,
+                      description: `(${FORMAT_LABELS[tpl.formatType] ?? tpl.formatType} · ${SCENARIO_LABELS[tpl.scenarioType] ?? tpl.scenarioType})`,
+                    })),
+                  ]}
+                />
               </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
+                  id="wf-studio-tone-label"
                   htmlFor="wf-studio-tone"
                   className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
                 >
                   语气风格
                 </label>
-                <select
+                <WorkflowSelect
                   id="wf-studio-tone"
+                  labelId="wf-studio-tone-label"
+                  variant="background"
                   value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-sm outline-none focus:border-[var(--portal-color-primary)]"
-                >
-                  {TONE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTone}
+                  className="py-1.5"
+                  options={TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+                />
               </div>
 
               <div>
                 <label
+                  id="wf-studio-language-label"
                   htmlFor="wf-studio-language"
                   className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
                 >
                   输出语言
                 </label>
-                <select
+                <WorkflowSelect
                   id="wf-studio-language"
+                  labelId="wf-studio-language-label"
+                  variant="background"
                   value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-sm outline-none focus:border-[var(--portal-color-primary)]"
-                >
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setLanguage}
+                  className="py-1.5"
+                  options={LANGUAGE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+                />
               </div>
             </div>
 
@@ -729,17 +731,19 @@ export function StudioWorkspace({
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row">
-              <select
+              <WorkflowSelect
+                ariaLabel="选择素材类型"
+                size="sm"
+                variant="background"
+                wrapperClassName="w-full sm:w-36 shrink-0"
                 value={newAssetRole}
-                onChange={(e) =>
-                  setNewAssetRole(e.target.value as 'screenshot' | 'photo' | 'demo_video')
-                }
-                className="rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-2.5 py-1.5 text-xs outline-none"
-              >
-                <option value="screenshot">产品截图</option>
-                <option value="photo">实物/宣传图</option>
-                <option value="demo_video">演示视频</option>
-              </select>
+                onChange={(val) => setNewAssetRole(val as 'screenshot' | 'photo' | 'demo_video')}
+                options={[
+                  { value: 'screenshot', label: '产品截图' },
+                  { value: 'photo', label: '实物/宣传图' },
+                  { value: 'demo_video', label: '演示视频' },
+                ]}
+              />
               <input
                 type="url"
                 value={newAssetUrl}
@@ -816,21 +820,23 @@ export function StudioWorkspace({
                 )}
               </div>
 
-              {campaign.generationRuns.length > 0 && (
-                <select
+              {succeededRuns.length > 0 && (
+                <WorkflowSelect
+                  ariaLabel="选择历史生成版本"
+                  size="sm"
+                  variant="background"
+                  align="right"
+                  wrapperClassName="w-full sm:w-auto sm:min-w-[230px]"
+                  menuClassName="sm:w-max sm:max-w-sm"
                   value={selectedRun?.id ?? ''}
-                  onChange={(e) => setSelectedRunId(e.target.value)}
-                  aria-label="选择历史生成版本"
-                  className="rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-xs text-[var(--portal-color-text)] outline-none"
-                >
-                  {campaign.generationRuns.map((run, idx) => (
-                    <option key={run.id} value={run.id}>
-                      v{campaign.generationRuns.length - idx} ·{' '}
-                      {run.mode === 'refine' ? `微调(${run.targetPlatform ?? '全量'})` : '全新生成'}{' '}
-                      · {run.status} · {new Date(run.createdAt).toLocaleTimeString()}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedRunId}
+                  options={succeededRuns.map((run, idx) => ({
+                    value: run.id,
+                    label: `v${succeededRuns.length - idx} · ${
+                      run.mode === 'refine' ? `微调(${run.targetPlatform ?? '全量'})` : '全新生成'
+                    } · ${new Date(run.createdAt).toLocaleTimeString()}`,
+                  }))}
+                />
               )}
             </div>
 
@@ -863,18 +869,23 @@ export function StudioWorkspace({
                 <h3 className="text-sm font-semibold text-[var(--portal-color-text)]">
                   基于当前稿快照微调（恒定 4 段式上下文）
                 </h3>
-                <select
+                <WorkflowSelect
+                  ariaLabel="选择微调平台范围"
+                  size="sm"
+                  variant="background"
+                  align="right"
+                  wrapperClassName="w-full sm:w-auto sm:min-w-[170px]"
+                  menuClassName="sm:w-max sm:max-w-xs"
                   value={refineScope}
-                  onChange={(e) => setRefineScope(e.target.value)}
-                  className="rounded-lg border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-2.5 py-1 text-xs outline-none"
-                >
-                  <option value="all">全平台同步微调</option>
-                  {targetPlatforms.map((plat) => (
-                    <option key={plat} value={plat}>
-                      仅定向微调：{plat}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setRefineScope}
+                  options={[
+                    { value: 'all', label: '全平台同步微调' },
+                    ...targetPlatforms.map((plat) => ({
+                      value: plat,
+                      label: `仅定向微调：${plat}`,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="flex flex-wrap gap-1.5">

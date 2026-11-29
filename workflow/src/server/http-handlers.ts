@@ -71,7 +71,10 @@ export async function handleQuotaRequest(
   return withWorkflowAuth(req, deps, async (user) => {
     try {
       const quotaClient =
-        deps.quota ?? (deps.prisma ? await createAIGatewayClientFromSettings(deps.prisma) : null);
+        deps.quota ??
+        (deps.prisma
+          ? await createAIGatewayClientFromSettings(deps.prisma, { request: req })
+          : null);
       if (!quotaClient) {
         return jsonResponse(
           { ok: false, error: 'Prisma client is not configured', code: 'CONFIG_ERROR' },

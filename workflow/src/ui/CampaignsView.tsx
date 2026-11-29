@@ -10,11 +10,14 @@ import {
   type WfCampaignDto,
   type WfTemplateDto,
 } from './types';
+import { WorkflowSelect, type WorkflowSelectOption } from './WorkflowSelect';
 
 export interface CampaignsViewProps {
   basePath?: string;
   isAuthenticated?: boolean;
   signInHref?: string;
+  initialCampaigns?: WfCampaignDto[];
+  initialTemplates?: WfTemplateDto[];
 }
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
@@ -44,10 +47,15 @@ export function CampaignsView({
   basePath = '/workflow',
   isAuthenticated = true,
   signInHref = '/auth/signin?callbackUrl=%2Fworkflow',
+  initialCampaigns,
+  initialTemplates,
 }: CampaignsViewProps) {
-  const [campaigns, setCampaigns] = useState<WfCampaignDto[]>([]);
-  const [templates, setTemplates] = useState<WfTemplateDto[]>([]);
-  const [loading, setLoading] = useState(isAuthenticated);
+  const hasInitialCampaigns = initialCampaigns !== undefined;
+  const hasInitialTemplates = initialTemplates !== undefined;
+
+  const [campaigns, setCampaigns] = useState<WfCampaignDto[]>(initialCampaigns ?? []);
+  const [templates, setTemplates] = useState<WfTemplateDto[]>(initialTemplates ?? []);
+  const [loading, setLoading] = useState(isAuthenticated && !hasInitialCampaigns);
   const [error, setError] = useState<string | null>(null);
 
   const [showCreate, setShowCreate] = useState(false);
@@ -61,7 +69,18 @@ export function CampaignsView({
   const [productContext, setProductContext] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
 
-  const loadData = useCallback(async () => {
+  const applyTemplateDefaults = useCallback((list: WfTemplateDto[]) => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const preselectedTemplateId = searchParams.get('templateId');
+    if (preselectedTemplateId && list.some((t) => t.id === preselectedTemplateId)) {
+      setTemplateId(preselectedTemplateId);
+      setShowCreate(true);
+    } else if (list[0]) {
+      setTemplateId((prev) => prev || list[0]!.id);
+    }
+  }, []);
+
+  const loadCampaigns = useCallback(async () => {
     if (!isAuthenticated) {
       setLoading(false);
       return;
@@ -69,18 +88,10 @@ export function CampaignsView({
     setLoading(true);
     setError(null);
     try {
-      const [cmpRes, tplRes] = await Promise.all([
-        fetch('/api/workflow/campaigns', { cache: 'no-store' }),
-        fetch('/api/workflow/templates', { cache: 'no-store' }),
-      ]);
+      const cmpRes = await fetch('/api/workflow/campaigns', { cache: 'no-store' });
       const cmpJson = (await cmpRes.json()) as {
         ok?: boolean;
         campaigns?: WfCampaignDto[];
-        error?: string;
-      };
-      const tplJson = (await tplRes.json()) as {
-        ok?: boolean;
-        templates?: WfTemplateDto[];
         error?: string;
       };
 
@@ -88,18 +99,6 @@ export function CampaignsView({
         throw new Error(cmpJson.error || '加载宣发项目失败');
       }
       setCampaigns(cmpJson.campaigns ?? []);
-      if (tplRes.ok && tplJson.ok) {
-        const list = tplJson.templates ?? [];
-        setTemplates(list);
-        const searchParams = new URLSearchParams(window.location.search);
-        const preselectedTemplateId = searchParams.get('templateId');
-        if (preselectedTemplateId && list.some((t) => t.id === preselectedTemplateId)) {
-          setTemplateId(preselectedTemplateId);
-          setShowCreate(true);
-        } else if (list[0]) {
-          setTemplateId((prev) => prev || list[0]!.id);
-        }
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
@@ -107,9 +106,49 @@ export function CampaignsView({
     }
   }, [isAuthenticated]);
 
+  const loadTemplates = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const tplRes = await fetch('/api/workflow/templates', { cache: 'no-store' });
+      const tplJson = (await tplRes.json()) as {
+        ok?: boolean;
+        templates?: WfTemplateDto[];
+        error?: string;
+      };
+      if (tplRes.ok && tplJson.ok) {
+        const list = tplJson.templates ?? [];
+        setTemplates(list);
+        applyTemplateDefaults(list);
+      }
+    } catch {
+      // Non-blocking: templates can still be selected once available or retried
+    }
+  }, [applyTemplateDefaults, isAuthenticated]);
+
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
+
+    if (!hasInitialCampaigns) {
+      void loadCampaigns();
+    }
+
+    if (hasInitialTemplates && initialTemplates) {
+      applyTemplateDefaults(initialTemplates);
+    } else {
+      void loadTemplates();
+    }
+  }, [
+    applyTemplateDefaults,
+    hasInitialCampaigns,
+    hasInitialTemplates,
+    initialTemplates,
+    isAuthenticated,
+    loadCampaigns,
+    loadTemplates,
+  ]);
 
   if (!isAuthenticated) {
     return (
@@ -379,67 +418,65 @@ export function CampaignsView({
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label
+                id="wf-create-template-label"
                 htmlFor="wf-create-template"
                 className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
               >
                 预设模版
               </label>
-              <select
+              <WorkflowSelect
                 id="wf-create-template"
+                labelId="wf-create-template-label"
+                variant="background"
                 value={templateId}
-                onChange={(e) => setTemplateId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-              >
-                <option value="">不使用模版（纯自定义）</option>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name} ({FORMAT_LABELS[tpl.formatType] ?? tpl.formatType} ×{' '}
-                    {SCENARIO_LABELS[tpl.scenarioType] ?? tpl.scenarioType})
-                  </option>
-                ))}
-              </select>
+                onChange={setTemplateId}
+                options={
+                  [
+                    { value: '', label: '不使用模版（纯自定义）' },
+                    ...templates.map((tpl) => ({
+                      value: tpl.id,
+                      label: tpl.name,
+                      description: `(${FORMAT_LABELS[tpl.formatType] ?? tpl.formatType} × ${SCENARIO_LABELS[tpl.scenarioType] ?? tpl.scenarioType})`,
+                    })),
+                  ] satisfies WorkflowSelectOption[]
+                }
+              />
             </div>
 
             <div>
               <label
+                id="wf-create-tone-label"
                 htmlFor="wf-create-tone"
                 className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
               >
                 语气风格
               </label>
-              <select
+              <WorkflowSelect
                 id="wf-create-tone"
+                labelId="wf-create-tone-label"
+                variant="background"
                 value={tone}
-                onChange={(e) => setTone(e.target.value)}
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-              >
-                {TONE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setTone}
+                options={TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              />
             </div>
 
             <div>
               <label
+                id="wf-create-language-label"
                 htmlFor="wf-create-language"
                 className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
               >
                 输出语言
               </label>
-              <select
+              <WorkflowSelect
                 id="wf-create-language"
+                labelId="wf-create-language-label"
+                variant="background"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-              >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setLanguage}
+                options={LANGUAGE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              />
             </div>
           </div>
 
@@ -532,15 +569,6 @@ export function CampaignsView({
           <p className="mt-1 text-sm text-[var(--portal-color-text-secondary)]">
             点击右上角「+ 新建宣发项目」或从模版库挑选一个预设模版开始生成。
           </p>
-          <div className="mt-4 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="cursor-pointer rounded-xl bg-[var(--portal-color-primary)] px-4 py-2 text-sm font-medium text-white"
-            >
-              立即创建项目
-            </button>
-          </div>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -558,7 +586,10 @@ export function CampaignsView({
                     >
                       {badge.label}
                     </span>
-                    <span className="text-xs text-[var(--portal-color-text-tertiary)]">
+                    <span
+                      suppressHydrationWarning
+                      className="text-xs text-[var(--portal-color-text-tertiary)]"
+                    >
                       {new Date(cmp.updatedAt).toLocaleDateString()}
                     </span>
                   </div>

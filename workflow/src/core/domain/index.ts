@@ -2,6 +2,7 @@ export {
   mapPortalRoleToGatewayRole,
   normalizeAppSource,
   normalizeGatewayBaseUrl,
+  resolveGatewayAppSource,
   type SignGatewayJwtInput,
   signGatewayJwt,
   verifyGatewayJwt,

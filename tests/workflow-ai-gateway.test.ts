@@ -7,6 +7,7 @@ import {
   mapPortalRoleToGatewayRole,
   normalizeGatewayBaseUrl,
   parseGenerationOutput,
+  resolveGatewayAppSource,
   signGatewayJwt,
   verifyGatewayJwt,
 } from '@portal/workflow/core';
@@ -98,6 +99,33 @@ describe('Workflow — AI Gateway JWT & URL Normalization', () => {
     });
     expect(verified.payload.sub).toBe('admin_1');
     expect(verified.payload.role).toBe('admin');
+  });
+
+  it('resolves app_source from admin setting first, then request host (including localhost)', () => {
+    expect(
+      resolveGatewayAppSource({
+        configuredAppSource: ' Custom.Voocii.Com ',
+        request: new Request('https://other.example.com/api/workflow/quota'),
+      }),
+    ).toBe('custom.voocii.com');
+
+    expect(
+      resolveGatewayAppSource({
+        configuredAppSource: null,
+        request: new Request('https://internal.local/api/workflow/quota', {
+          headers: { 'x-forwarded-host': 'Voocii.com:443, proxy.local' },
+        }),
+      }),
+    ).toBe('voocii.com');
+
+    expect(
+      resolveGatewayAppSource({
+        configuredAppSource: '',
+        request: new Request('http://localhost:3000/api/workflow/quota', {
+          headers: { host: 'localhost:3000' },
+        }),
+      }),
+    ).toBe('localhost');
   });
 });
 
@@ -252,7 +280,7 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
     isRoleAllowed: () => true,
   };
 
-  function createGenerateMockPrisma() {
+  function createGenerateMockPrisma(ownerId = 'user_a') {
     const runs: Array<Record<string, unknown>> = [];
     const targets: Array<Record<string, unknown>> = [];
     let campaignStatus = 'draft';
@@ -262,17 +290,17 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
         findUnique: async ({ where }: { where: { id: string } }) =>
           where.id === 'cmp_1'
             ? {
-              id: 'cmp_1',
-              userId: 'user_a',
-              productName: 'Voocii',
-              productContext: 'Product context',
-              customInstructions: null,
-              tone: 'geek',
-              language: 'zh',
-              targetPlatforms: ['x'],
-              template: null,
-              assets: [],
-            }
+                id: 'cmp_1',
+                userId: ownerId,
+                productName: 'Voocii',
+                productContext: 'Product context',
+                customInstructions: null,
+                tone: 'geek',
+                language: 'zh',
+                targetPlatforms: ['x'],
+                template: null,
+                assets: [],
+              }
             : null,
         update: async ({ data }: { data: { status: string } }) => {
           campaignStatus = data.status;
@@ -283,6 +311,7 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
         findUnique: async () => ({
           id: 'default',
           gatewayBaseUrl: 'https://ai.voocii.com/v1',
+          gatewayAppSource: null,
           gatewayJwtIssuer: null,
           gatewayJwtAudience: null,
           textModel: 'qwen3.8-max-0902',
@@ -366,8 +395,8 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
     expect(getCampaignStatus()).toBe('ready');
   });
 
-  it('records failed run and emits SSE error event on 402 insufficient_quota', async () => {
-    const { prisma, runs, getCampaignStatus } = createGenerateMockPrisma();
+  it('does not persist failed run and emits SSE error event on 402 insufficient_quota', async () => {
+    const { prisma, runs, targets, getCampaignStatus } = createGenerateMockPrisma();
 
     const aiGateway: AIGatewayPort = {
       streamTextGeneration() {
@@ -400,8 +429,50 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
     const sseText = await res.text();
     expect(sseText).toContain('event: error');
     expect(sseText).toContain('INSUFFICIENT_QUOTA');
-    expect(runs[0]?.status).toBe('failed');
-    expect(runs[0]?.errorMessage).toContain('Quota exceeded');
+    expect(runs).toHaveLength(0);
+    expect(targets).toHaveLength(0);
     expect(getCampaignStatus()).toBe('draft');
+  });
+
+  it('enforces per-user rate limit on generation requests with 429', async () => {
+    const { prisma } = createGenerateMockPrisma('user_rate_limit_test');
+    const rateLimitedAuth: AuthPort = {
+      async getCurrentUser() {
+        return { id: 'user_rate_limit_test', role: 'editor', name: 'Tester' };
+      },
+      async requireUser() {
+        return { id: 'user_rate_limit_test', role: 'editor', name: 'Tester' };
+      },
+      isRoleAllowed() {
+        return true;
+      },
+    };
+    const aiGateway: AIGatewayPort = {
+      async *streamTextGeneration() {
+        yield { delta: '{"summary":"ok","platforms":{"x":{"posts":["Hi"]}}}' };
+      },
+    };
+    const makeReq = () =>
+      new Request('http://localhost/api/workflow/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaignId: 'cmp_1', mode: 'fresh' }),
+      });
+    const deps = {
+      auth: rateLimitedAuth,
+      prisma,
+      aiGateway,
+      heartbeatIntervalMs: 1000,
+      rateLimit: { windowMs: 60_000, maxRequests: 1 },
+    };
+
+    const firstRes = await handleGenerateRequest(makeReq(), deps);
+    expect(firstRes.status).toBe(200);
+    await firstRes.text();
+
+    const secondRes = await handleGenerateRequest(makeReq(), deps);
+    expect(secondRes.status).toBe(429);
+    const errJson = (await secondRes.json()) as { code?: string };
+    expect(errJson.code).toBe('RATE_LIMIT_EXCEEDED');
   });
 });

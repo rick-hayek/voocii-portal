@@ -1,5 +1,9 @@
 import type { PrismaClient } from '@portal/db';
-import { normalizeGatewayBaseUrl, signGatewayJwt } from '../core/domain/gateway-jwt';
+import {
+  normalizeGatewayBaseUrl,
+  resolveGatewayAppSource,
+  signGatewayJwt,
+} from '../core/domain/gateway-jwt';
 import {
   AIGatewayError,
   type AIGatewayModelInfo,
@@ -260,6 +264,7 @@ function parseAdminModelsPayload(payload: unknown): AIGatewayModelInfo[] {
 
 export interface WorkflowGatewaySettings {
   gatewayBaseUrl: string | null;
+  gatewayAppSource: string | null;
   gatewayJwtIssuer: string | null;
   gatewayJwtAudience: string | null;
   textModel: string | null;
@@ -274,6 +279,7 @@ export async function loadWorkflowGatewaySettings(
     where: { id: 'default' },
     select: {
       gatewayBaseUrl: true,
+      gatewayAppSource: true,
       gatewayJwtIssuer: true,
       gatewayJwtAudience: true,
       textModel: true,
@@ -284,6 +290,7 @@ export async function loadWorkflowGatewaySettings(
 
   return {
     gatewayBaseUrl: row?.gatewayBaseUrl ?? null,
+    gatewayAppSource: row?.gatewayAppSource ?? null,
     gatewayJwtIssuer: row?.gatewayJwtIssuer ?? null,
     gatewayJwtAudience: row?.gatewayJwtAudience ?? null,
     textModel: row?.textModel ?? null,
@@ -294,15 +301,27 @@ export async function loadWorkflowGatewaySettings(
 
 export async function createAIGatewayClientFromSettings(
   prisma: PrismaClient,
-  config: Omit<AIGatewayClientConfig, 'baseUrl' | 'jwtIssuer' | 'jwtAudience'> = {},
+  config: Omit<AIGatewayClientConfig, 'baseUrl' | 'jwtIssuer' | 'jwtAudience'> & {
+    request?: Pick<Request, 'headers' | 'url'>;
+  } = {},
 ): Promise<AIGatewayPort & QuotaPort> {
   const settings = await loadWorkflowGatewaySettings(prisma);
+  const { request, ...clientConfig } = config;
+  const resolvedAppSource =
+    clientConfig.appSource !== undefined
+      ? clientConfig.appSource
+      : resolveGatewayAppSource({
+          configuredAppSource: settings.gatewayAppSource,
+          request,
+        });
+
   return createAIGatewayClient({
-    ...config,
+    ...clientConfig,
     baseUrl: settings.gatewayBaseUrl ?? undefined,
+    appSource: resolvedAppSource,
     jwtIssuer: settings.gatewayJwtIssuer ?? undefined,
     jwtAudience: settings.gatewayJwtAudience ?? undefined,
-    defaultTextModel: config.defaultTextModel ?? settings.textModel ?? undefined,
+    defaultTextModel: clientConfig.defaultTextModel ?? settings.textModel ?? undefined,
   });
 }
 

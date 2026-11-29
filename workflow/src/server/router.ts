@@ -2,6 +2,8 @@ import { type Prisma, type PrismaClient, PrismaJsonNull } from '@portal/db';
 import { initTRPC, TRPCError } from '@trpc/server';
 import superjson from 'superjson';
 import { z } from 'zod';
+import { normalizeAppSource } from '../core/domain/gateway-jwt';
+import { AIGatewayError } from '../core/ports/ai-gateway';
 import { isWorkflowRoleAllowed } from '../core/ports/auth';
 
 export interface WorkflowTrpcUser {
@@ -273,7 +275,11 @@ const campaignRouter = t.router({
             select: { id: true, slug: true, name: true, formatType: true, scenarioType: true },
           },
           _count: {
-            select: { assets: true, generationRuns: true, publishTargets: true },
+            select: {
+              assets: true,
+              generationRuns: { where: { status: 'succeeded' } },
+              publishTargets: true,
+            },
           },
         },
       });
@@ -289,7 +295,11 @@ const campaignRouter = t.router({
         include: {
           template: true,
           assets: { orderBy: { createdAt: 'desc' } },
-          generationRuns: { orderBy: { createdAt: 'desc' }, take: 20 },
+          generationRuns: {
+            where: { status: 'succeeded' },
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+          },
           publishTargets: { orderBy: { updatedAt: 'desc' } },
         },
       });
@@ -455,7 +465,7 @@ export const workflowRouter = t.router({
       .query(async ({ ctx, input }) => {
         await requireOwnedCampaign(ctx.prisma, input.campaignId, ctx.user.id);
         return ctx.prisma.wfGenerationRun.findMany({
-          where: { campaignId: input.campaignId, userId: ctx.user.id },
+          where: { campaignId: input.campaignId, userId: ctx.user.id, status: 'succeeded' },
           orderBy: { createdAt: 'desc' },
           take: 30,
         });
@@ -510,6 +520,7 @@ export const workflowRouter = t.router({
       });
       return {
         gatewayBaseUrl: row?.gatewayBaseUrl ?? null,
+        gatewayAppSource: row?.gatewayAppSource ?? null,
         gatewayJwtIssuer: row?.gatewayJwtIssuer ?? null,
         gatewayJwtAudience: row?.gatewayJwtAudience ?? null,
         textModel: row?.textModel ?? null,
@@ -531,6 +542,7 @@ export const workflowRouter = t.router({
             })
             .nullable()
             .optional(),
+          gatewayAppSource: z.string().trim().max(64).nullable().optional(),
           gatewayJwtIssuer: z.string().trim().max(300).nullable().optional(),
           gatewayJwtAudience: z.string().trim().max(300).nullable().optional(),
           textModel: z.string().trim().min(1).nullable().optional(),
@@ -545,6 +557,17 @@ export const workflowRouter = t.router({
             : input.gatewayBaseUrl === null
               ? null
               : input.gatewayBaseUrl.replace(/\/+$/, '');
+        let normalizedAppSource: string | null | undefined;
+        if (input.gatewayAppSource !== undefined) {
+          try {
+            normalizedAppSource = normalizeAppSource(input.gatewayAppSource) ?? null;
+          } catch (err) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: err instanceof AIGatewayError ? err.message : 'Invalid app_source format',
+            });
+          }
+        }
         const normalizedIssuer =
           input.gatewayJwtIssuer === undefined ? undefined : input.gatewayJwtIssuer?.trim() || null;
         const normalizedAudience =
@@ -557,6 +580,7 @@ export const workflowRouter = t.router({
           create: {
             id: 'default',
             gatewayBaseUrl: normalizedBaseUrl ?? null,
+            gatewayAppSource: normalizedAppSource ?? null,
             gatewayJwtIssuer: normalizedIssuer ?? null,
             gatewayJwtAudience: normalizedAudience ?? null,
             textModel: input.textModel ?? null,
@@ -566,6 +590,7 @@ export const workflowRouter = t.router({
           },
           update: {
             ...(normalizedBaseUrl !== undefined ? { gatewayBaseUrl: normalizedBaseUrl } : {}),
+            ...(normalizedAppSource !== undefined ? { gatewayAppSource: normalizedAppSource } : {}),
             ...(normalizedIssuer !== undefined ? { gatewayJwtIssuer: normalizedIssuer } : {}),
             ...(normalizedAudience !== undefined ? { gatewayJwtAudience: normalizedAudience } : {}),
             ...(input.textModel !== undefined ? { textModel: input.textModel } : {}),
@@ -576,6 +601,7 @@ export const workflowRouter = t.router({
         });
         return {
           gatewayBaseUrl: row.gatewayBaseUrl ?? null,
+          gatewayAppSource: row.gatewayAppSource ?? null,
           gatewayJwtIssuer: row.gatewayJwtIssuer ?? null,
           gatewayJwtAudience: row.gatewayJwtAudience ?? null,
           textModel: row.textModel ?? null,

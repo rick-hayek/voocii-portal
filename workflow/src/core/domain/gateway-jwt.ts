@@ -63,6 +63,77 @@ export function normalizeAppSource(appSource?: string | null): string | undefine
   return value;
 }
 
+function extractHostnameFromHostHeader(rawHost: string | null | undefined): string | undefined {
+  if (!rawHost) return undefined;
+  const first = rawHost.split(',')[0]?.trim().toLowerCase();
+  if (!first) return undefined;
+
+  if (first.startsWith('[')) {
+    const closeIdx = first.indexOf(']');
+    return closeIdx > 1 ? first.slice(1, closeIdx) : undefined;
+  }
+
+  return first.replace(/:\d+$/, '') || undefined;
+}
+
+function extractHostnameFromUrl(rawUrl: string | undefined): string | undefined {
+  if (!rawUrl?.trim()) return undefined;
+  const trimmed = rawUrl.trim();
+  const candidate = trimmed.includes('://') ? trimmed : `https://${trimmed}`;
+  try {
+    return new URL(candidate).hostname.trim().toLowerCase() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolve `app_source` with priority:
+ * 1. Explicit admin setting (`configuredAppSource`)
+ * 2. Current HTTP request host (`x-forwarded-host` -> `host` -> `req.url` hostname, including `localhost`)
+ * 3. Runtime site/deployment environment variables (`VERCEL_PROJECT_PRODUCTION_URL`, `AUTH_URL`, `NEXTAUTH_URL`, `VERCEL_URL`)
+ * 4. Default constant (`WORKFLOW_GATEWAY_APP_SOURCE`)
+ */
+export function resolveGatewayAppSource(options: {
+  configuredAppSource?: string | null;
+  request?: Pick<Request, 'headers' | 'url'>;
+}): string {
+  const configured = normalizeAppSource(options.configuredAppSource);
+  if (configured) {
+    return configured;
+  }
+
+  const req = options.request;
+  const hostCandidate =
+    extractHostnameFromHostHeader(req?.headers?.get('x-forwarded-host')) ??
+    extractHostnameFromHostHeader(req?.headers?.get('host')) ??
+    extractHostnameFromUrl(req?.url);
+  if (hostCandidate) {
+    try {
+      const normalized = normalizeAppSource(hostCandidate);
+      if (normalized) return normalized;
+    } catch {
+      // Ignore malformed request host and fall back
+    }
+  }
+
+  const envCandidate =
+    extractHostnameFromUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL) ??
+    extractHostnameFromUrl(process.env.AUTH_URL) ??
+    extractHostnameFromUrl(process.env.NEXTAUTH_URL) ??
+    extractHostnameFromUrl(process.env.VERCEL_URL);
+  if (envCandidate) {
+    try {
+      const normalized = normalizeAppSource(envCandidate);
+      if (normalized) return normalized;
+    } catch {
+      // Fall through to default
+    }
+  }
+
+  return WORKFLOW_GATEWAY_APP_SOURCE;
+}
+
 export interface SignGatewayJwtInput {
   userId: string;
   role: string;

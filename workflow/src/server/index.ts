@@ -34,3 +34,8 @@ export {
   type WorkflowTrpcUser,
   workflowRouter,
 } from './router';
+export {
+  loadWorkflowCampaignsInitialData,
+  loadWorkflowTemplatesInitialData,
+  type WorkflowCampaignsInitialData,
+} from './ssr-loaders';

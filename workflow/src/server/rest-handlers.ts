@@ -262,7 +262,9 @@ export async function handleAdminModels(
     try {
       const gateway =
         deps.aiGateway ??
-        (deps.prisma ? await createAIGatewayClientFromSettings(deps.prisma) : null);
+        (deps.prisma
+          ? await createAIGatewayClientFromSettings(deps.prisma, { request: req })
+          : null);
       if (!gateway) {
         return serializeJson(
           { error: 'Prisma client is not configured', code: 'CONFIG_ERROR' },

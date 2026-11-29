@@ -6,9 +6,11 @@ import {
   filterModelsForWorkflowSlot,
   type WorkflowModelSlot,
 } from '../core/ports/ai-gateway';
+import { WorkflowSelect, type WorkflowSelectOption } from './WorkflowSelect';
 
 export interface WorkflowModelSettingsDto {
   gatewayBaseUrl: string | null;
+  gatewayAppSource: string | null;
   gatewayJwtIssuer: string | null;
   gatewayJwtAudience: string | null;
   textModel: string | null;
@@ -58,6 +60,7 @@ const MODEL_FIELDS: Array<{
 export function WorkflowAdminView() {
   const [models, setModels] = useState<AIGatewayModelInfo[]>([]);
   const [gatewayBaseUrl, setGatewayBaseUrl] = useState<string>('');
+  const [gatewayAppSource, setGatewayAppSource] = useState<string>('');
   const [gatewayJwtIssuer, setGatewayJwtIssuer] = useState<string>('');
   const [gatewayJwtAudience, setGatewayJwtAudience] = useState<string>('');
   const [textModel, setTextModel] = useState<string>('');
@@ -99,6 +102,7 @@ export function WorkflowAdminView() {
 
       const loaded = settingsJson.settings;
       setGatewayBaseUrl(loaded.gatewayBaseUrl ?? '');
+      setGatewayAppSource(loaded.gatewayAppSource ?? '');
       setGatewayJwtIssuer(loaded.gatewayJwtIssuer ?? '');
       setGatewayJwtAudience(loaded.gatewayJwtAudience ?? '');
       setTextModel(loaded.textModel ?? '');
@@ -157,6 +161,7 @@ export function WorkflowAdminView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           gatewayBaseUrl: gatewayBaseUrl.trim() || null,
+          gatewayAppSource: gatewayAppSource.trim() || null,
           gatewayJwtIssuer: gatewayJwtIssuer.trim() || null,
           gatewayJwtAudience: gatewayJwtAudience.trim() || null,
           textModel: textModel.trim() || null,
@@ -174,6 +179,7 @@ export function WorkflowAdminView() {
       }
 
       setGatewayBaseUrl(json.settings.gatewayBaseUrl ?? '');
+      setGatewayAppSource(json.settings.gatewayAppSource ?? '');
       setGatewayJwtIssuer(json.settings.gatewayJwtIssuer ?? '');
       setGatewayJwtAudience(json.settings.gatewayJwtAudience ?? '');
       setTextModel(json.settings.textModel ?? '');
@@ -268,21 +274,40 @@ export function WorkflowAdminView() {
               </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="wf-admin-gateway-url"
-                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-              >
-                AI Gateway Base URL *
-              </label>
-              <input
-                id="wf-admin-gateway-url"
-                type="url"
-                value={gatewayBaseUrl}
-                onChange={(e) => setGatewayBaseUrl(e.target.value)}
-                placeholder="https://ai.voocii.com/v1"
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="wf-admin-gateway-url"
+                  className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
+                >
+                  AI Gateway Base URL *
+                </label>
+                <input
+                  id="wf-admin-gateway-url"
+                  type="url"
+                  value={gatewayBaseUrl}
+                  onChange={(e) => setGatewayBaseUrl(e.target.value)}
+                  placeholder="https://ai.voocii.com/v1"
+                  className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="wf-admin-app-source"
+                  className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
+                >
+                  App Source (app_source，可选)
+                </label>
+                <input
+                  id="wf-admin-app-source"
+                  type="text"
+                  value={gatewayAppSource}
+                  onChange={(e) => setGatewayAppSource(e.target.value)}
+                  placeholder="留空则自动取当前访问域名（如 voocii.com / localhost）"
+                  className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -337,6 +362,26 @@ export function WorkflowAdminView() {
                 slotModels.find((m) => m.id === value) ?? models.find((m) => m.id === value);
               const isLegacyMissing = Boolean(value) && !slotModels.some((m) => m.id === value);
 
+              const selectOptions: WorkflowSelectOption[] = [
+                { value: '', label: field.emptyOption },
+                ...(isLegacyMissing
+                  ? [
+                      {
+                        value,
+                        label: value,
+                        description: '(已保存 · 网关当前未返回该类型)',
+                      },
+                    ]
+                  : []),
+                ...slotModels.map((m) => ({
+                  value: m.id,
+                  label: `${m.id} · ${m.provider}`,
+                  description: `${m.modelType ? `[${m.modelType}]` : ''}${
+                    m.minRole ? ` · min_role:${m.minRole}` : ''
+                  }${m.capabilities.length > 0 ? ` (${m.capabilities.join(', ')})` : ''}`.trim(),
+                })),
+              ];
+
               return (
                 <div
                   key={field.key}
@@ -344,6 +389,7 @@ export function WorkflowAdminView() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
+                      id={`${field.id}-label`}
                       htmlFor={field.id}
                       className="block text-sm font-semibold text-[var(--portal-color-text)]"
                     >
@@ -357,25 +403,16 @@ export function WorkflowAdminView() {
                     {field.hint}
                   </p>
 
-                  <select
-                    id={field.id}
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    className="mt-3 w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-                  >
-                    <option value="">{field.emptyOption}</option>
-                    {isLegacyMissing && (
-                      <option value={value}>{value} (已保存 · 网关当前未返回该类型)</option>
-                    )}
-                    {slotModels.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id} · {m.provider}
-                        {m.modelType ? ` [${m.modelType}]` : ''}
-                        {m.minRole ? ` · min_role:${m.minRole}` : ''}
-                        {m.capabilities.length > 0 ? ` (${m.capabilities.join(', ')})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-3">
+                    <WorkflowSelect
+                      id={field.id}
+                      labelId={`${field.id}-label`}
+                      value={value}
+                      onChange={setValue}
+                      options={selectOptions}
+                      placeholder={field.emptyOption}
+                    />
+                  </div>
 
                   {slotModels.length === 0 && (
                     <p className="mt-2 text-xs text-[var(--portal-color-text-tertiary)]">

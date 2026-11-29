@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@source "../../../workflow/src";
+@source "../../../../workflow/src";
 @import "highlight.js/styles/atom-one-dark.css";
 
 /* ──────────────────────────────────────────────

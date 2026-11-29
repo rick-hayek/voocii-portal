@@ -8,15 +8,18 @@ export interface TemplatesViewProps {
   basePath?: string;
   isAuthenticated?: boolean;
   signInHref?: string;
+  initialTemplates?: WfTemplateDto[];
 }
 
 export function TemplatesView({
   basePath = '/workflow',
   isAuthenticated = true,
   signInHref = '/auth/signin?callbackUrl=%2Fworkflow%2Ftemplates',
+  initialTemplates,
 }: TemplatesViewProps) {
-  const [templates, setTemplates] = useState<WfTemplateDto[]>([]);
-  const [loading, setLoading] = useState(isAuthenticated);
+  const hasInitialTemplates = initialTemplates !== undefined;
+  const [templates, setTemplates] = useState<WfTemplateDto[]>(initialTemplates ?? []);
+  const [loading, setLoading] = useState(isAuthenticated && !hasInitialTemplates);
   const [error, setError] = useState<string | null>(null);
   const [formatFilter, setFormatFilter] = useState<string>('all');
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
@@ -46,6 +49,11 @@ export function TemplatesView({
       return;
     }
 
+    if (hasInitialTemplates) {
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     fetch('/api/workflow/templates', { cache: 'no-store' })
       .then(async (res) => {
@@ -70,7 +78,7 @@ export function TemplatesView({
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [hasInitialTemplates, isAuthenticated]);
 
   const filtered = templates.filter((tpl) => {
     if (formatFilter !== 'all' && tpl.formatType !== formatFilter) return false;
