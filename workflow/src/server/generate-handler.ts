@@ -159,6 +159,16 @@ export async function handleGenerateRequest(
     return jsonError({ error: 'Access denied', code: 'FORBIDDEN' }, 403);
   }
 
+  if (!campaign.productContext.trim()) {
+    return jsonError(
+      {
+        error: '请先在工作台左侧填写「产品文档 / 介绍」后再生成内容',
+        code: 'BAD_REQUEST',
+      },
+      400,
+    );
+  }
+
   if (input.parentRunId) {
     const parentRun = await prisma.wfGenerationRun.findUnique({
       where: { id: input.parentRunId },
@@ -183,7 +193,7 @@ export async function handleGenerateRequest(
     mode: input.mode,
     template: campaign.template,
     campaign: {
-      productName: campaign.productName,
+      productName: campaign.productName.trim() || campaign.title,
       productContext: campaign.productContext,
       customInstructions: campaign.customInstructions,
       tone: campaign.tone,

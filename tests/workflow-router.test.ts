@@ -276,6 +276,33 @@ describe('Workflow — tRPC Router Ownership & CRUD', () => {
     expect(deleted.success).toBe(true);
   });
 
+  it('allows creating a draft campaign with only a title and updating partial fields', async () => {
+    const prisma = createMockPrisma();
+    const caller = createWorkflowCaller({
+      prisma,
+      session: { user: { id: 'user_quick', role: 'editor' } },
+    });
+
+    const draft = await caller.campaign.create({
+      title: 'Quick Draft Campaign',
+    });
+
+    expect(draft.title).toBe('Quick Draft Campaign');
+    expect(draft.productName).toBe('');
+    expect(draft.productContext).toBe('');
+    expect(draft.tone).toBe('geek');
+    expect(draft.language).toBe('zh');
+    expect(draft.targetPlatforms).toEqual(['x', 'youtube']);
+
+    const updated = await caller.campaign.update({
+      id: draft.id,
+      productName: 'Voocii',
+      productContext: '',
+    });
+    expect(updated.productName).toBe('Voocii');
+    expect(updated.productContext).toBe('');
+  });
+
   it('enforces system vs personal template permissions', async () => {
     const prisma = createMockPrisma();
     const adminCaller = createWorkflowCaller({

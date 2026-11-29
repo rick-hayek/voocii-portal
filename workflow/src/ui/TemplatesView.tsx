@@ -21,6 +21,7 @@ export function TemplatesView({
   const [templates, setTemplates] = useState<WfTemplateDto[]>(initialTemplates ?? []);
   const [loading, setLoading] = useState(isAuthenticated && !hasInitialTemplates);
   const [error, setError] = useState<string | null>(null);
+  const [creatingTemplateId, setCreatingTemplateId] = useState<string | null>(null);
   const [formatFilter, setFormatFilter] = useState<string>('all');
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
 
@@ -85,6 +86,34 @@ export function TemplatesView({
     if (scenarioFilter !== 'all' && tpl.scenarioType !== scenarioFilter) return false;
     return true;
   });
+
+  const handleUseTemplate = async (tpl: WfTemplateDto) => {
+    if (creatingTemplateId) return;
+    setCreatingTemplateId(tpl.id);
+    setError(null);
+    try {
+      const res = await fetch('/api/workflow/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: tpl.name,
+          templateId: tpl.id,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        campaign?: { id: string };
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.campaign) {
+        throw new Error(json.error || '使用模版创建项目失败');
+      }
+      window.location.href = `${basePath}/${json.campaign.id}`;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '使用模版创建项目失败');
+      setCreatingTemplateId(null);
+    }
+  };
 
   return (
     <section className="space-y-6">
@@ -202,12 +231,14 @@ export function TemplatesView({
 
               <div className="mt-4 pt-3">
                 {isAuthenticated ? (
-                  <a
-                    href={`${basePath}?templateId=${encodeURIComponent(tpl.id)}`}
-                    className="block w-full rounded-xl bg-[var(--portal-color-primary)] px-3 py-2 text-center text-xs font-medium text-white transition-opacity hover:opacity-90"
+                  <button
+                    type="button"
+                    disabled={creatingTemplateId !== null}
+                    onClick={() => void handleUseTemplate(tpl)}
+                    className="block w-full cursor-pointer rounded-xl bg-[var(--portal-color-primary)] px-3 py-2 text-center text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    使用此模版创建项目
-                  </a>
+                    {creatingTemplateId === tpl.id ? '正在进入工作台…' : '使用此模版进入工作台'}
+                  </button>
                 ) : (
                   <a
                     href={signInHref}

@@ -1,16 +1,7 @@
 'use client';
 
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
-import {
-  FORMAT_LABELS,
-  LANGUAGE_OPTIONS,
-  PLATFORM_OPTIONS,
-  SCENARIO_LABELS,
-  TONE_OPTIONS,
-  type WfCampaignDto,
-  type WfTemplateDto,
-} from './types';
-import { WorkflowSelect, type WorkflowSelectOption } from './WorkflowSelect';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import type { WfCampaignDto, WfTemplateDto } from './types';
 
 export interface CampaignsViewProps {
   basePath?: string;
@@ -61,13 +52,10 @@ export function CampaignsView({
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [title, setTitle] = useState('');
-  const [productName, setProductName] = useState('');
   const [templateId, setTemplateId] = useState('');
-  const [tone, setTone] = useState('geek');
-  const [language, setLanguage] = useState('zh');
-  const [targetPlatforms, setTargetPlatforms] = useState<string[]>(['x', 'youtube']);
   const [productContext, setProductContext] = useState('');
-  const [customInstructions, setCustomInstructions] = useState('');
+  const [importedFileName, setImportedFileName] = useState<string | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
 
   const applyTemplateDefaults = useCallback((list: WfTemplateDto[]) => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -75,8 +63,6 @@ export function CampaignsView({
     if (preselectedTemplateId && list.some((t) => t.id === preselectedTemplateId)) {
       setTemplateId(preselectedTemplateId);
       setShowCreate(true);
-    } else if (list[0]) {
-      setTemplateId((prev) => prev || list[0]!.id);
     }
   }, []);
 
@@ -149,6 +135,12 @@ export function CampaignsView({
     loadCampaigns,
     loadTemplates,
   ]);
+
+  useEffect(() => {
+    if (showCreate) {
+      titleInputRef.current?.focus();
+    }
+  }, [showCreate]);
 
   if (!isAuthenticated) {
     return (
@@ -249,20 +241,12 @@ export function CampaignsView({
     );
   }
 
-  const togglePlatform = (platformId: string) => {
-    setTargetPlatforms((prev) => {
-      if (prev.includes(platformId)) {
-        return prev.length > 1 ? prev.filter((item) => item !== platformId) : prev;
-      }
-      return [...prev, platformId];
-    });
-  };
-
   const handleImportMarkdown = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
     setProductContext(text);
+    setImportedFileName(file.name);
     if (!title.trim()) {
       setTitle(file.name.replace(/\.(md|markdown|txt)$/i, ''));
     }
@@ -271,8 +255,8 @@ export function CampaignsView({
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !productName.trim() || !productContext.trim()) {
-      setError('请完整填写项目标题、产品名称与产品文档上下文');
+    if (!title.trim()) {
+      setError('请填写项目标题');
       return;
     }
 
@@ -284,13 +268,8 @@ export function CampaignsView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: title.trim(),
-          productName: productName.trim(),
           templateId: templateId || undefined,
-          tone,
-          language,
-          targetPlatforms,
-          productContext: productContext.trim(),
-          customInstructions: customInstructions.trim() || undefined,
+          ...(productContext.trim() ? { productContext: productContext.trim() } : {}),
         }),
       });
       const json = (await res.json()) as {
@@ -362,12 +341,19 @@ export function CampaignsView({
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="space-y-4 rounded-2xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] p-6"
+          className="space-y-4 rounded-2xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] p-5 sm:p-6"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[var(--portal-color-text)]">新建宣发项目</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--portal-color-text)]">
+                新建宣发项目
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--portal-color-text-secondary)]">
+                只需填写项目标题即可进入工作台，产品资料、模版和截图可在工作台内继续完善。
+              </p>
+            </div>
             <label className="cursor-pointer rounded-lg border border-[var(--portal-color-border)] px-3 py-1.5 text-xs font-medium text-[var(--portal-color-text)] hover:bg-[var(--portal-color-surface-alt)]">
-              导入 .md / .txt 文档
+              导入 .md / .txt 文档（可选）
               <input
                 type="file"
                 accept=".md,.markdown,.txt,text/markdown,text/plain"
@@ -377,8 +363,8 @@ export function CampaignsView({
             </label>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
               <label
                 htmlFor="wf-create-title"
                 className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
@@ -386,176 +372,71 @@ export function CampaignsView({
                 项目标题 *
               </label>
               <input
+                ref={titleInputRef}
                 id="wf-create-title"
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="例如：Voocii v2.0 正式发布宣发"
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
+                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3.5 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="wf-create-product"
-                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="cursor-pointer rounded-xl border border-[var(--portal-color-border)] px-4 py-2 text-sm font-medium text-[var(--portal-color-text)] hover:bg-[var(--portal-color-surface-alt)]"
               >
-                产品名称 *
-              </label>
-              <input
-                id="wf-create-product"
-                type="text"
-                required
-                value={productName}
-                onChange={(e) => setProductName(e.target.value)}
-                placeholder="例如：Voocii Portal"
-                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-              />
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="cursor-pointer rounded-xl bg-[var(--portal-color-primary)] px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {submitting ? '创建中…' : '创建并进入工作台'}
+              </button>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label
-                id="wf-create-template-label"
-                htmlFor="wf-create-template"
-                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-              >
-                预设模版
-              </label>
-              <WorkflowSelect
-                id="wf-create-template"
-                labelId="wf-create-template-label"
-                variant="background"
-                value={templateId}
-                onChange={setTemplateId}
-                options={
-                  [
-                    { value: '', label: '不使用模版（纯自定义）' },
-                    ...templates.map((tpl) => ({
-                      value: tpl.id,
-                      label: tpl.name,
-                      description: `(${FORMAT_LABELS[tpl.formatType] ?? tpl.formatType} × ${SCENARIO_LABELS[tpl.scenarioType] ?? tpl.scenarioType})`,
-                    })),
-                  ] satisfies WorkflowSelectOption[]
-                }
-              />
-            </div>
-
-            <div>
-              <label
-                id="wf-create-tone-label"
-                htmlFor="wf-create-tone"
-                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-              >
-                语气风格
-              </label>
-              <WorkflowSelect
-                id="wf-create-tone"
-                labelId="wf-create-tone-label"
-                variant="background"
-                value={tone}
-                onChange={setTone}
-                options={TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
-              />
-            </div>
-
-            <div>
-              <label
-                id="wf-create-language-label"
-                htmlFor="wf-create-language"
-                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-              >
-                输出语言
-              </label>
-              <WorkflowSelect
-                id="wf-create-language"
-                labelId="wf-create-language-label"
-                variant="background"
-                value={language}
-                onChange={setLanguage}
-                options={LANGUAGE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
-              />
-            </div>
-          </div>
-
-          <div>
-            <span className="mb-1.5 block text-xs font-medium text-[var(--portal-color-text-secondary)]">
-              目标平台
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {PLATFORM_OPTIONS.map((plat) => {
-                const selected = targetPlatforms.includes(plat.id);
-                return (
+          {(templateId || importedFileName) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {templateId && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--portal-color-primary)]/30 bg-[var(--portal-color-primary-soft)] px-2.5 py-1 text-[var(--portal-color-primary)]">
+                  <span>
+                    已选模版：
+                    {templates.find((tpl) => tpl.id === templateId)?.name ?? templateId}
+                  </span>
                   <button
-                    key={plat.id}
                     type="button"
-                    onClick={() => togglePlatform(plat.id)}
-                    className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      selected
-                        ? 'border-[var(--portal-color-primary)] bg-[var(--portal-color-primary-soft)] text-[var(--portal-color-primary)]'
-                        : 'border-[var(--portal-color-border)] text-[var(--portal-color-text-secondary)] hover:bg-[var(--portal-color-surface-alt)]'
-                    }`}
+                    aria-label="清除已选模版"
+                    onClick={() => setTemplateId('')}
+                    className="cursor-pointer font-semibold hover:opacity-70"
                   >
-                    {plat.label}
+                    ×
                   </button>
-                );
-              })}
+                </span>
+              )}
+              {importedFileName && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--portal-color-border)] bg-[var(--portal-color-surface-alt)] px-2.5 py-1 text-[var(--portal-color-text-secondary)]">
+                  <span>已导入文档：{importedFileName}</span>
+                  <button
+                    type="button"
+                    aria-label="清除已导入文档"
+                    onClick={() => {
+                      setProductContext('');
+                      setImportedFileName(null);
+                    }}
+                    className="cursor-pointer font-semibold hover:opacity-70"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
             </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="wf-create-context"
-              className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-            >
-              产品文档 / 介绍 / 更新日志 (Markdown) *
-            </label>
-            <textarea
-              id="wf-create-context"
-              required
-              rows={6}
-              value={productContext}
-              onChange={(e) => setProductContext(e.target.value)}
-              placeholder="粘贴产品功能说明、核心卖点、Changelog 或官网链接…"
-              className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] p-3 font-mono text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="wf-create-instructions"
-              className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
-            >
-              自定义要求（可选）
-            </label>
-            <input
-              id="wf-create-instructions"
-              type="text"
-              value={customInstructions}
-              onChange={(e) => setCustomInstructions(e.target.value)}
-              placeholder="例如：必须包含官网链接 https://voocii.com，避开夸张词汇"
-              className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-2 text-sm text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
-            />
-          </div>
-
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowCreate(false)}
-              className="cursor-pointer rounded-xl border border-[var(--portal-color-border)] px-4 py-2 text-sm font-medium text-[var(--portal-color-text)] hover:bg-[var(--portal-color-surface-alt)]"
-            >
-              取消
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="cursor-pointer rounded-xl bg-[var(--portal-color-primary)] px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {submitting ? '创建中…' : '创建并进入工作台'}
-            </button>
-          </div>
+          )}
         </form>
       )}
 
@@ -567,7 +448,7 @@ export function CampaignsView({
         <div className="rounded-2xl border border-dashed border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] p-10 text-center">
           <p className="text-base font-semibold text-[var(--portal-color-text)]">还没有宣发项目</p>
           <p className="mt-1 text-sm text-[var(--portal-color-text-secondary)]">
-            点击右上角「+ 新建宣发项目」或从模版库挑选一个预设模版开始生成。
+            点击右上角「+ 新建宣发项目」，输入标题即可进入工作台。
           </p>
         </div>
       ) : (
@@ -575,9 +456,9 @@ export function CampaignsView({
           {campaigns.map((cmp) => {
             const badge = STATUS_BADGES[cmp.status] ?? STATUS_BADGES.draft!;
             return (
-              <div
+              <article
                 key={cmp.id}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] p-5 transition-colors hover:border-[var(--portal-color-primary)]/40"
+                className="relative flex flex-col justify-between rounded-2xl border border-[var(--portal-color-border)] bg-[var(--portal-color-surface)] p-5 transition-[border-color,box-shadow,transform] duration-150 ease-out has-[h2_a:hover]:border-[var(--portal-color-primary)]/50 has-[h2_a:hover]:shadow-[var(--portal-shadow)] motion-safe:has-[h2_a:active]:scale-[0.99] has-[h2_a:focus-visible]:outline-2 has-[h2_a:focus-visible]:outline-offset-2 has-[h2_a:focus-visible]:outline-[var(--portal-color-primary)]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -595,42 +476,41 @@ export function CampaignsView({
                   </div>
 
                   <h2 className="mt-3 text-base font-semibold text-[var(--portal-color-text)]">
-                    {cmp.title}
+                    <a
+                      href={`${basePath}/${cmp.id}`}
+                      className="transition-colors after:absolute after:inset-0 hover:text-[var(--portal-color-primary)] focus-visible:outline-none"
+                    >
+                      {cmp.title}
+                    </a>
                   </h2>
-                  <p className="mt-1 text-xs font-medium text-[var(--portal-color-primary)]">
-                    {cmp.productName}
-                    {cmp.template ? ` · ${cmp.template.name}` : ''}
-                  </p>
+                  {(cmp.productName || cmp.template) && (
+                    <p className="mt-1 text-xs font-medium text-[var(--portal-color-primary)]">
+                      {[cmp.productName, cmp.template?.name].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="mt-2 line-clamp-2 text-sm text-[var(--portal-color-text-secondary)]">
-                    {cmp.productContext}
+                    {cmp.productContext || '待在工作台补充产品文档与素材…'}
                   </p>
                 </div>
 
-                <div className="mt-4 border-t border-[var(--portal-color-border)] pt-3">
-                  <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[var(--portal-color-text-tertiary)]">
+                <footer className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--portal-color-border)] pt-3">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-[var(--portal-color-text-tertiary)]">
                     <span>生成 {cmp._count?.generationRuns ?? 0} 次</span>
                     <span>·</span>
                     <span>素材 {cmp._count?.assets ?? 0} 个</span>
                     <span>·</span>
                     <span>{cmp.targetPlatforms.join(', ')}</span>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <a
-                      href={`${basePath}/${cmp.id}`}
-                      className="flex-1 rounded-xl bg-[var(--portal-color-primary)] px-3 py-2 text-center text-xs font-medium text-white transition-opacity hover:opacity-90"
-                    >
-                      打开工作台
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(cmp.id, cmp.title)}
-                      className="cursor-pointer rounded-xl border border-[var(--portal-color-border)] px-3 py-2 text-xs font-medium text-[var(--portal-color-text-secondary)] hover:border-[var(--portal-color-error)]/40 hover:text-[var(--portal-color-error)]"
-                    >
-                      删除
-                    </button>
-                  </div>
-                </div>
-              </div>
+                  <button
+                    type="button"
+                    aria-label={`删除 ${cmp.title}`}
+                    onClick={() => handleDelete(cmp.id, cmp.title)}
+                    className="relative z-10 shrink-0 cursor-pointer rounded-xl border border-[var(--portal-color-border)] px-3 py-1.5 text-xs font-medium text-[var(--portal-color-text-secondary)] transition-colors hover:border-[var(--portal-color-error)]/40 hover:text-[var(--portal-color-error)]"
+                  >
+                    删除
+                  </button>
+                </footer>
+              </article>
             );
           })}
         </div>

@@ -475,4 +475,54 @@ describe('Workflow — SSE Generate Handler & Persistence', () => {
     const errJson = (await secondRes.json()) as { code?: string };
     expect(errJson.code).toBe('RATE_LIMIT_EXCEEDED');
   });
+
+  it('rejects generation with 400 when campaign productContext is empty', async () => {
+    const emptyDraftPrisma = {
+      wfCampaign: {
+        findUnique: async () => ({
+          id: 'cmp_empty',
+          title: 'Empty Draft',
+          userId: 'user_empty_ctx_test',
+          productName: '',
+          productContext: '   ',
+          customInstructions: null,
+          tone: 'geek',
+          language: 'zh',
+          targetPlatforms: ['x'],
+          template: null,
+          assets: [],
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    const emptyCtxAuth: AuthPort = {
+      async getCurrentUser() {
+        return { id: 'user_empty_ctx_test', role: 'editor', name: 'Tester' };
+      },
+      async requireUser() {
+        return { id: 'user_empty_ctx_test', role: 'editor', name: 'Tester' };
+      },
+      isRoleAllowed() {
+        return true;
+      },
+    };
+
+    const res = await handleGenerateRequest(
+      new Request('http://localhost/api/workflow/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaignId: 'cmp_empty', mode: 'fresh' }),
+      }),
+      {
+        auth: emptyCtxAuth,
+        prisma: emptyDraftPrisma,
+        rateLimit: false,
+      },
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as { code?: string; error?: string };
+    expect(json.code).toBe('BAD_REQUEST');
+    expect(json.error).toContain('产品文档');
+  });
 });

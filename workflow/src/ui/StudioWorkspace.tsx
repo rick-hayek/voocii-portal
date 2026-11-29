@@ -70,6 +70,7 @@ export function StudioWorkspace({
   const [refineInstruction, setRefineInstruction] = useState('');
   const [currentDraftSnapshot, setCurrentDraftSnapshot] = useState('');
   const abortRef = useRef<AbortController | null>(null);
+  const contextInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const hydrateFromCampaign = useCallback((detail: WfCampaignDetailDto) => {
     setCampaign(detail);
@@ -158,6 +159,10 @@ export function StudioWorkspace({
 
   const handleSaveConfig = async (): Promise<boolean> => {
     if (!campaign) return false;
+    if (!title.trim()) {
+      setError('请填写项目标题');
+      return false;
+    }
     setSavingConfig(true);
     setError(null);
     setSaveFeedback(null);
@@ -181,6 +186,21 @@ export function StudioWorkspace({
       if (!res.ok || !json.ok) {
         throw new Error(json.error || '保存配置失败');
       }
+      setCampaign((prev) =>
+        prev
+          ? {
+              ...prev,
+              title: title.trim(),
+              productName: productName.trim(),
+              templateId: templateId || null,
+              tone: tone || null,
+              language,
+              targetPlatforms,
+              productContext: productContext.trim(),
+              customInstructions: customInstructions.trim() || null,
+            }
+          : prev,
+      );
       setSaveFeedback('配置已保存');
       setTimeout(() => setSaveFeedback(null), 2000);
       return true;
@@ -295,6 +315,15 @@ export function StudioWorkspace({
 
   const runGeneration = async (mode: 'fresh' | 'refine') => {
     if (!campaign) return;
+    if (!title.trim()) {
+      setError('请先填写项目标题');
+      return;
+    }
+    if (!productContext.trim()) {
+      setError('请先在左侧填写「产品文档 / 介绍」后再生成内容');
+      contextInputRef.current?.focus();
+      return;
+    }
 
     const saved = await handleSaveConfig();
     if (!saved) return;
@@ -504,10 +533,12 @@ export function StudioWorkspace({
               宣发项目
             </a>
             <span>/</span>
-            <span className="font-mono text-[var(--portal-color-text)]">{campaign.title}</span>
+            <span className="font-mono text-[var(--portal-color-text)]">
+              {title.trim() || campaign.title}
+            </span>
           </div>
           <h1 className="mt-1 text-xl font-bold text-[var(--portal-color-text)]">
-            {campaign.productName} · AI 宣发工作台
+            {productName.trim() || title.trim() || campaign.title} · AI 宣发工作台
           </h1>
         </div>
 
@@ -559,6 +590,23 @@ export function StudioWorkspace({
               1. 产品上下文与模版配置
             </h2>
 
+            <div>
+              <label
+                htmlFor="wf-studio-title"
+                className="mb-1 block text-xs font-medium text-[var(--portal-color-text-secondary)]"
+              >
+                项目标题 *
+              </label>
+              <input
+                id="wf-studio-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="例如：Voocii v2.0 正式发布宣发"
+                className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-sm outline-none focus:border-[var(--portal-color-primary)]"
+              />
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
@@ -572,6 +620,7 @@ export function StudioWorkspace({
                   type="text"
                   value={productName}
                   onChange={(e) => setProductName(e.target.value)}
+                  placeholder={title.trim() || '留空则默认使用项目标题'}
                   className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] px-3 py-1.5 text-sm outline-none focus:border-[var(--portal-color-primary)]"
                 />
               </div>
@@ -687,10 +736,12 @@ export function StudioWorkspace({
                 </label>
               </div>
               <textarea
+                ref={contextInputRef}
                 id="wf-studio-context"
                 rows={8}
                 value={productContext}
                 onChange={(e) => setProductContext(e.target.value)}
+                placeholder="粘贴产品功能说明、核心卖点、Changelog 或官网链接（生成前必填）…"
                 className="w-full rounded-xl border border-[var(--portal-color-border)] bg-[var(--portal-color-background)] p-3 font-mono text-xs text-[var(--portal-color-text)] outline-none focus:border-[var(--portal-color-primary)]"
               />
             </div>
