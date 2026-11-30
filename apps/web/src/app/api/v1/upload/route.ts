@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     let filename: string;
     let mimeType: string;
     let fileData: string; // Base64 string
+    let deduplicate = false;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
 
       filename = file.name;
       mimeType = file.type || 'application/octet-stream';
+      deduplicate = formData.get('deduplicate') === 'true';
       const arrayBuffer = await file.arrayBuffer();
       fileData = Buffer.from(arrayBuffer).toString('base64');
     } else {
@@ -34,6 +36,7 @@ export async function POST(req: Request) {
       filename = body.filename;
       mimeType = body.mimeType || 'application/octet-stream';
       fileData = body.fileData || body.file;
+      deduplicate = Boolean(body.deduplicate);
 
       if (!filename || !fileData) {
         return NextResponse.json(
@@ -47,6 +50,7 @@ export async function POST(req: Request) {
       filename,
       mimeType,
       fileData,
+      deduplicate,
     });
 
     const url = attachment.url || `/uploads/${attachment.filename}`;

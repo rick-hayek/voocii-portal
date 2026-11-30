@@ -50,23 +50,33 @@ export const adminPostRouter = router({
         title: z.string().min(1).max(200),
         slug: z.string().min(1).max(200),
         content: z.string().min(1),
-        excerpt: z.string().max(500).optional(),
+        excerpt: z.string().max(500).nullable().optional(),
+        coverImage: z.string().max(1000).nullable().optional(),
         status: z.enum(['draft', 'published']).default('draft'),
-        categoryId: z.string().optional(),
+        publishedAt: z.union([z.string().datetime({ offset: true }), z.date()]).nullable().optional(),
+        categoryId: z.string().nullable().optional(),
         tagIds: z.array(z.string()).default([]),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      let publishedAt: Date | null = null;
+      if (input.publishedAt !== undefined) {
+        publishedAt = input.publishedAt ? new Date(input.publishedAt) : null;
+      } else if (input.status === 'published') {
+        publishedAt = new Date();
+      }
+
       const post = await ctx.prisma.post.create({
         data: {
           title: input.title,
           slug: input.slug,
           content: input.content,
-          excerpt: input.excerpt,
+          excerpt: input.excerpt ?? undefined,
+          coverImage: input.coverImage ?? undefined,
           status: input.status,
           authorId: ctx.user.id,
-          categoryId: input.categoryId,
-          publishedAt: input.status === 'published' ? new Date() : null,
+          categoryId: input.categoryId ?? undefined,
+          publishedAt,
           tags: {
             create: input.tagIds.map((tagId) => ({ tagId })),
           },
@@ -111,20 +121,25 @@ export const adminPostRouter = router({
         title: z.string().min(1).max(200).optional(),
         slug: z.string().min(1).max(200).optional(),
         content: z.string().min(1).optional(),
-        excerpt: z.string().max(500).optional(),
+        excerpt: z.string().max(500).nullable().optional(),
+        coverImage: z.string().max(1000).nullable().optional(),
         status: z.enum(['draft', 'published']).optional(),
+        publishedAt: z.union([z.string().datetime({ offset: true }), z.date()]).nullable().optional(),
         categoryId: z.string().nullable().optional(),
         tagIds: z.array(z.string()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { id, tagIds, ...data } = input;
+      const { id, tagIds, publishedAt: rawPublishedAt, ...rest } = input;
+      const data: Record<string, unknown> = { ...rest };
 
       // Handle publish date
-      if (data.status === 'published') {
+      if (rawPublishedAt !== undefined) {
+        data.publishedAt = rawPublishedAt ? new Date(rawPublishedAt) : null;
+      } else if (rest.status === 'published') {
         const existing = await ctx.prisma.post.findUnique({ where: { id } });
         if (existing && !existing.publishedAt) {
-          (data as Record<string, unknown>).publishedAt = new Date();
+          data.publishedAt = new Date();
         }
       }
 

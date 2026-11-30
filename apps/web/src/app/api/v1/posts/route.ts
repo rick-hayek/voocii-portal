@@ -1,6 +1,8 @@
+import { prisma } from '@portal/db';
 import { TRPCError } from '@trpc/server';
 import { NextResponse } from 'next/server';
 import { authenticateRequest, getPublicCaller } from '@/lib/api-auth';
+import { normalizePublishedAt, resolveCategoryId, resolveTagIds } from '@/lib/post-api-helpers';
 
 export async function GET(req: Request) {
   try {
@@ -47,7 +49,19 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { title, slug, content, excerpt, status = 'draft', category, tagIds = [] } = body;
+    const {
+      title,
+      slug,
+      content,
+      excerpt,
+      coverImage,
+      status = 'draft',
+      publishedAt,
+      category,
+      categoryId: rawCategoryId,
+      tagIds,
+      tags,
+    } = body;
 
     if (!title || !slug || !content) {
       return NextResponse.json(
@@ -56,27 +70,31 @@ export async function POST(req: Request) {
       );
     }
 
-    let categoryId: string | undefined = undefined;
-    if (category) {
-      const caller1 = await getPublicCaller();
-      const categories = await caller1.category.list();
-      const foundCategory = categories.find(
-        (c) =>
-          c.id === category || c.slug === category || c.name === category || c.name_en === category,
-      );
-      if (foundCategory) {
-        categoryId = foundCategory.id;
-      }
+    let normalizedPublishedAt: string | null | undefined;
+    try {
+      normalizedPublishedAt = normalizePublishedAt(publishedAt);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Invalid publishedAt';
+      return NextResponse.json({ error: message }, { status: 400 });
     }
+
+    const publicCaller = await getPublicCaller();
+    const categoryId =
+      rawCategoryId !== undefined
+        ? rawCategoryId
+        : await resolveCategoryId(category, () => publicCaller.category.list());
+    const resolvedTagIds = (await resolveTagIds(prisma, { tags, tagIds })) ?? [];
 
     const post = await caller.admin.postCreate({
       title,
       slug,
       content,
-      excerpt: excerpt || undefined,
+      excerpt: excerpt === '' ? null : excerpt,
+      coverImage: coverImage === '' ? null : coverImage,
       status,
+      publishedAt: normalizedPublishedAt,
       categoryId,
-      tagIds,
+      tagIds: resolvedTagIds,
     });
 
     return NextResponse.json({ success: true, data: post }, { status: 201 });

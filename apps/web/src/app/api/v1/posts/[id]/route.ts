@@ -1,7 +1,8 @@
 import { prisma } from '@portal/db';
 import { TRPCError } from '@trpc/server';
 import { NextResponse } from 'next/server';
-import { authenticateRequest } from '@/lib/api-auth';
+import { authenticateRequest, getPublicCaller } from '@/lib/api-auth';
+import { normalizePublishedAt, resolveCategoryId, resolveTagIds } from '@/lib/post-api-helpers';
 
 interface RouteParams {
   params: Promise<{
@@ -63,17 +64,49 @@ export async function PUT(req: Request, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { title, slug, content, excerpt, status, categoryId, tagIds } = body;
+    const {
+      title,
+      slug,
+      content,
+      excerpt,
+      coverImage,
+      status,
+      publishedAt,
+      category,
+      categoryId: rawCategoryId,
+      tagIds,
+      tags,
+    } = body;
+
+    let normalizedPublishedAt: string | null | undefined;
+    try {
+      normalizedPublishedAt = normalizePublishedAt(publishedAt);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Invalid publishedAt';
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+
+    let resolvedCategoryId: string | null | undefined;
+    if (rawCategoryId !== undefined) {
+      resolvedCategoryId = rawCategoryId === null || rawCategoryId === '' ? null : rawCategoryId;
+    } else if (category !== undefined) {
+      const publicCaller = await getPublicCaller();
+      resolvedCategoryId = await resolveCategoryId(category, () => publicCaller.category.list());
+    }
+
+    const resolvedTagIds = await resolveTagIds(prisma, { tags, tagIds });
 
     const updatedPost = await caller.admin.postUpdate({
       id: post.id,
       title: title || undefined,
       slug: slug || undefined,
       content: content || undefined,
-      excerpt: excerpt === null ? undefined : excerpt,
+      excerpt: excerpt === '' ? null : excerpt,
+      coverImage: coverImage === '' ? null : coverImage,
       status: status || undefined,
-      categoryId: categoryId === null ? null : categoryId || undefined,
-      tagIds: tagIds || undefined,
+      publishedAt: normalizedPublishedAt,
+      categoryId: resolvedCategoryId,
+      tagIds: resolvedTagIds,
     });
 
     return NextResponse.json({ success: true, data: updatedPost });

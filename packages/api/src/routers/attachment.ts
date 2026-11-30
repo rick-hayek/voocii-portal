@@ -25,6 +25,7 @@ export const attachmentRouter = router({
         filename: z.string().min(1).max(200),
         mimeType: z.string().min(1),
         fileData: z.string().min(1), // Base64 string
+        deduplicate: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -32,18 +33,22 @@ export const attachmentRouter = router({
       const extIndex = input.filename.lastIndexOf('.');
       const ext = extIndex !== -1 ? input.filename.slice(extIndex).toLowerCase() : '';
       let base = extIndex !== -1 ? input.filename.slice(0, extIndex) : input.filename;
-      base = base
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]+/g, '-')
-        .replace(/^-|-$/g, '');
+      base =
+        base
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'file';
 
       let finalFilename = `${base}${ext}`;
 
-      // Resolve duplicate filename conflict by appending a timestamp
+      // Resolve duplicate filename conflict (reuse existing when deduplicate is requested)
       const existing = await ctx.prisma.attachment.findUnique({
         where: { filename: finalFilename },
       });
       if (existing) {
+        if (input.deduplicate) {
+          return existing;
+        }
         finalFilename = `${base}-${Date.now()}${ext}`;
       }
 

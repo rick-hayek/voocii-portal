@@ -1,0 +1,58 @@
+name: Sync Blog Posts to Portal
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "posts/**"
+      - "assets/**"
+      - "scripts/sync-posts.mjs"
+  workflow_dispatch:
+    inputs:
+      sync_all:
+        description: "Sync all posts under posts/ instead of only git diff"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Preview changes without writing to Portal API"
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-posts
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync posts to Portal
+        env:
+          PORTAL_URL: ${{ secrets.PORTAL_URL }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+          DELETE_MODE: ${{ vars.DELETE_MODE || 'draft' }}
+          POSTS_DIR: posts
+          GIT_BEFORE_SHA: ${{ github.event.before }}
+          GIT_AFTER_SHA: ${{ github.sha }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.sync_all }}" = "true" ]; then
+              ARGS="$ARGS --all"
+            fi
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              ARGS="$ARGS --dry-run"
+            fi
+          fi
+          node scripts/sync-posts.mjs $ARGS

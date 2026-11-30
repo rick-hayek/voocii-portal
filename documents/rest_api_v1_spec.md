@@ -131,10 +131,13 @@
 | `title` | `string` | **是** | 文章标题 |
 | `slug` | `string` | **是** | URL 唯一缩略名 (Slug) |
 | `content` | `string` | **是** | Markdown 格式的正文内容 |
-| `excerpt` | `string` | 否 | 文章摘要 |
+| `excerpt` | `string \| null` | 否 | 文章摘要 |
+| `coverImage` | `string \| null` | 否 | 封面图片 URL |
 | `status` | `string` | 否 | 状态：`draft` (默认) 或 `published` |
+| `publishedAt` | `string \| null` | 否 | 发布时间（支持 `YYYY-MM-DD` 或 ISO-8601 时间字符串） |
 | `category` | `string` | 否 | 分类标示。支持匹配分类名称（如`"技术"`）、英文名（如`"Tech"`）、Slug（如`"tech"`）或分类 ID。若不存在则置空 |
-| `tagIds` | `string[]` | 否 | 标签 ID 数组 |
+| `tags` | `string[]` | 否 | 标签名称或 Slug 数组，不存在的标签会自动创建并关联 |
+| `tagIds` | `string[]` | 否 | 标签 ID 数组（可与 `tags` 合并去重） |
 
 - **请求示例**:
 ```json
@@ -204,10 +207,14 @@
 | `title` | `string` | 新标题 |
 | `slug` | `string` | 新 URL Slug |
 | `content` | `string` | 新 Markdown 正文 |
-| `excerpt` | `string \| null` | 新摘要（传 null 可清空） |
+| `excerpt` | `string \| null` | 新摘要（传 null 或空字符串可清空） |
+| `coverImage` | `string \| null` | 新封面图 URL（传 null 或空字符串可清空） |
 | `status` | `string` | `draft` 或 `published` |
-| `categoryId` | `string \| null` | 分类 ID（传 null 可解绑分类） |
-| `tagIds` | `string[]` | 覆盖标签 ID 列表 |
+| `publishedAt` | `string \| null` | 发布时间（支持 `YYYY-MM-DD` 或 ISO-8601；传 null 可清空） |
+| `category` | `string \| null` | 分类名称、英文名、Slug 或 ID（传 null 可解绑分类） |
+| `categoryId` | `string \| null` | 分类 ID（传 null 可解绑分类；优先级高于 `category`） |
+| `tags` | `string[]` | 覆盖标签名称/Slug 列表（缺失的标签会自动创建） |
+| `tagIds` | `string[]` | 覆盖标签 ID 列表（可与 `tags` 合并去重） |
 
 - **响应示例 (200 OK)**:
 ```json
@@ -374,6 +381,7 @@ curl -X POST "http://localhost:3000/api/v1/upload" \
 | `filename` | `string` | **是** | 文件名（如 `voocii-avatar-localhost.svg`） |
 | `fileData` | `string` | **是** | 文件 Base64 编码数据字符串 |
 | `mimeType` | `string` | 否 | MIME 类型（如 `image/svg+xml` 或 `image/png`） |
+| `deduplicate` | `boolean` | 否 | 若为 `true` 且规范化后的文件名已存在，则直接复用已有附件记录而不重复上传到 R2 |
 
 - **请求 Body (JSON) 示例**:
 ```json
