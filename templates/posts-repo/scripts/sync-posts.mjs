@@ -374,10 +374,22 @@ export async function rewriteAndUploadImages(post, markdownFilePath, options) {
     coverImage = await ensureUploaded(coverImage);
   }
 
+  // Mask fenced code blocks and inline code spans so example syntax in tutorials isn't treated as assets
+  const codePlaceholders = [];
+  const maskTokenPrefix = `PORTAL_CODE_MASK_${crypto.randomBytes(6).toString('hex')}`;
+  const maskCode = (segment) => {
+    const token = `__${maskTokenPrefix}_${codePlaceholders.length}__`;
+    codePlaceholders.push(segment);
+    return token;
+  };
+
+  let content = post.content
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm, maskCode)
+    .replace(/(`+)([^\n`]|[^`\n][\s\S]*?[^`\n])\1/g, maskCode);
+
   // Rewrite Markdown images: ![alt](url) or ![alt](<url> "title")
   const mdImgRegex = /!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)/g;
-  const mdMatches = [...post.content.matchAll(mdImgRegex)];
-  let content = post.content;
+  const mdMatches = [...content.matchAll(mdImgRegex)];
   for (const match of mdMatches) {
     const [fullMatch, alt, rawTarget, titlePart = ''] = match;
     const cleanTarget =
@@ -396,6 +408,10 @@ export async function rewriteAndUploadImages(post, markdownFilePath, options) {
     const uploadedUrl = await ensureUploaded(srcVal);
     content = content.replace(fullMatch, `${prefix}${uploadedUrl}${suffix}`);
   }
+
+  // Restore masked code blocks and inline code spans
+  const restoreRegex = new RegExp(`__${maskTokenPrefix}_(\\d+)__`, 'g');
+  content = content.replace(restoreRegex, (_m, idx) => codePlaceholders[Number(idx)]);
 
   return {
     ...post,

@@ -150,6 +150,38 @@ describe('Standalone Posts Repo — Image Upload & URL Rewrite', () => {
     expect(prepared.content).not.toContain('./cover.png');
     expect(prepared.content).not.toContain('../../assets/arch.svg');
   });
+
+  it('ignores example image syntax inside inline code and fenced code blocks', async () => {
+    const repoRoot = makeTempDir();
+    fs.mkdirSync(path.join(repoRoot, 'posts'), { recursive: true });
+
+    const uploadAsset = vi.fn();
+    const content = [
+      'Inline example `![demo](./nonexistent.png)` and `<img src="./missing.jpg" />`.',
+      '',
+      '```markdown',
+      '![block-demo](./also-nonexistent.png)',
+      '<img src="./block-missing.png" />',
+      '```',
+    ].join('\n');
+
+    const prepared = await rewriteAndUploadImages(
+      {
+        title: 'Tutorial',
+        slug: 'tutorial',
+        content,
+      },
+      'posts/tutorial.md',
+      {
+        repoRoot,
+        uploadedCache: new Map(),
+        uploadAsset,
+      },
+    );
+
+    expect(uploadAsset).not.toHaveBeenCalled();
+    expect(prepared.content).toBe(content);
+  });
 });
 
 describe('Standalone Posts Repo — Git Diff & Sync Plan', () => {
