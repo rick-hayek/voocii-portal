@@ -1,9 +1,9 @@
 'use client';
 
-import { Check, Copy, Mail, Sparkles } from 'lucide-react';
+import { Check, Copy, Mail } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import React, { useState } from 'react';
-import { ApplyLinkModal } from './ApplyLinkModal';
+import { useState } from 'react';
+import { ApplyLinkForm } from './ApplyLinkForm';
 
 interface LinksClientSectionProps {
   targetEmail: string;
@@ -12,7 +12,6 @@ interface LinksClientSectionProps {
 export function LinksApplyActions({ targetEmail }: LinksClientSectionProps) {
   const t = useTranslations('Links');
   const [copiedType, setCopiedType] = useState<string | null>(null);
-  const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
 
   const handleCopy = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
@@ -20,53 +19,36 @@ export function LinksApplyActions({ targetEmail }: LinksClientSectionProps) {
     setTimeout(() => setCopiedType(null), 2000);
   };
 
-  return (
+  const secondaryActions = (
     <>
-      <div className="flex flex-wrap items-center gap-3 pt-2">
-        <button
-          type="button"
-          onClick={() => setIsApplyModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--portal-color-primary)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-opacity hover:opacity-90 shadow-sm cursor-pointer"
-        >
-          <Sparkles className="h-4 w-4" />
-          <span>{t('onlineApplyBtn')}</span>
-        </button>
 
-        <a
-          href={`mailto:${targetEmail}?subject=${encodeURIComponent('友情链接申请')}&body=${encodeURIComponent(`站点名称：\n站点链接：\n站点描述：\n头像链接：\nRSS订阅：\n网页截图：`)}`}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--portal-color-surface-alt)] hover:bg-[var(--portal-color-border-soft)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--portal-color-text)] border border-compat transition-all cursor-pointer no-underline"
-        >
-          <Mail className="h-4 w-4" />
-          <span>{t('sendEmailBtn')}</span>
-        </a>
 
-        <button
-          type="button"
-          onClick={() =>
-            handleCopy(
-              `站点名称：\n站点链接：\n站点描述：\n头像链接：\nRSS订阅：\n网页截图：`,
-              'template',
-            )
-          }
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--portal-color-surface-alt)] hover:bg-[var(--portal-color-border-soft)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--portal-color-text)] border border-compat transition-all cursor-pointer"
-        >
-          {copiedType === 'template' ? (
-            <>
-              <Check className="h-4 w-4 text-emerald-500" />
-              <span>{t('templateCopied')}</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4" />
-              <span>{t('copyTemplateBtn')}</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      <ApplyLinkModal isOpen={isApplyModalOpen} onClose={() => setIsApplyModalOpen(false)} />
+      <button
+        type="button"
+        onClick={() =>
+          handleCopy(
+            `站点名称：\n站点链接：\n站点描述：\n头像链接：\nRSS订阅：\n网页截图：`,
+            'template',
+          )
+        }
+        className="inline-flex items-center gap-2 rounded-xl bg-[var(--portal-color-surface-alt)] hover:bg-[var(--portal-color-border-soft)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--portal-color-text)] border border-compat transition-all cursor-pointer"
+      >
+        {copiedType === 'template' ? (
+          <>
+            <Check className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <span>{t('templateCopied')}</span>
+          </>
+        ) : (
+          <>
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            <span>{t('copyTemplateBtn')}</span>
+          </>
+        )}
+      </button>
     </>
   );
+
+  return <ApplyLinkForm secondaryActions={secondaryActions} />;
 }
 
 export function LinksCopyableFields({

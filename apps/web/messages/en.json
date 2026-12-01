@@ -163,10 +163,8 @@
     "step1Desc": "Add our site details to your friend links page using the info below.",
     "step2Title": "Send Application",
     "step2Desc": "Send an email containing your site title, URL, avatar, description, and optional RSS/screenshot.",
-    "sendEmailBtn": "Send Application Email",
     "copyTemplateBtn": "Copy Template",
     "templateCopied": "Template Copied!",
-    "onlineApplyBtn": "Quick Apply Online",
     "applyModal": {
       "title": "Apply for Friendship Link",
       "subtitle": "Fill in your site info to submit into the review queue",
@@ -191,6 +189,7 @@
       "successDesc": "Your application has been received and will appear once approved by the site owner.",
       "updateSuccessDesc": "Updated your pending submission with the latest info!",
       "close": "Close",
+      "applyAgain": "Submit Another",
       "errors": {
         "nameRequired": "Site name is required",
         "urlRequired": "Site URL is required",
