@@ -431,7 +431,9 @@
       "portfolio": "Portfolio — Featured projects, works & applications",
       "books": "Books — Recommended reading list & book reflections",
       "links": "Links — Blog roll & friendly connections",
-      "tools": "Tools — Handy developer utilities (Base64, JSON, JWT, Markdown)"
+      "tools": "Tools — Handy developer utilities (Base64, JSON, JWT, Markdown)",
+      "workflow": "AI Workflow — Multimodal product launch & campaign content studio",
+      "gitPublish": "Git Auto-Publish — Version-controlled Markdown repo with GitHub Actions sync"
     },
     "techCategory": {
       "core": "Core Framework",

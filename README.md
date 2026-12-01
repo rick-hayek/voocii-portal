@@ -24,7 +24,8 @@
   - **tRPC v11 & Prisma ORM**：端到端 100% 类型安全的 API 过程调用与强类型 PostgreSQL 访问。
   - **Tailwind CSS v4 & 高级主题引擎**：原生 CSS 变量驱动，内置 **6 套精心调校的现代预设主题**（`zenith` 默认、`lumiere` 杂志风、`dark-neon` 极客黑、`cyberpunk` 赛博朋克、`retro-brown` 复古书卷、`minimal-light` 极简透白），带服务端防白屏闪烁 (Anti-FOUC)。
 - **丰富的内容与业务模块**：
-  - 📝 **技术博客 (Blog)**：MDX 渲染、代码语法高亮、KaTeX 数学公式、Mermaid 图表，内置基于 `IntersectionObserver` 的**自动目录 (TOC)**（0% 滚动 CPU 占用），原生提供 **RSS 2.0 订阅** (`/api/feed.xml`) 与**独立文章阅读数统计**。
+  - 📝 **技术博客 & Git 自动发布 (Blog + Git Sync)**：MDX 渲染、代码语法高亮、KaTeX 数学公式、Mermaid 图表，内置基于 `IntersectionObserver` 的**自动目录 (TOC)**（0% 滚动 CPU 占用），原生提供 **RSS 2.0 订阅** (`/api/feed.xml`) 与**独立文章阅读数统计**；支持通过独立 Markdown 仓库管理文章版本，配合 `templates/posts-repo/` 与 GitHub Actions 实现 `git push` 自动增量同步文章、Cloudflare R2 图片去重托管与缓存刷新。
+  - 🤖 **AI 产品宣发工作流 (AI Workflow / Studio)**：独立工作区模块 `@portal/workflow`（`/workflow`），基于预设双维度模版（纯文字 / 图文 / 视频 × 首发 / 版本更新 / 新特性）与 AI Gateway，提供产品宣发文案与多平台适配内容生成、迭代微调及一键素材导出。
   - 📚 **图书阅读与书评 (Books)**：书单收录、ISBN/出版社、eBook 在线阅读直达、原著与译本自关联（`originalBook` $\leftrightarrow$ `translations`）及读者点赞/踩评价。
   - 🔥 **AI 趋势周报 (AI Trending)**：每周自动追踪 GitHub 热门 AI/LLM 开源项目，统计 Star 净增量，大模型自动生成中英双语摘要，历史按周归档。
   - 🎨 **作品集 (Portfolio)**：项目卡片网格、多端软件下载资产分发 (`downloadLinks`)、内置独立的双语《隐私政策》与《服务条款》子页面。
@@ -163,10 +164,13 @@ portal/
 │   └── web/            # Next.js 16 前端全栈主应用 (前台页面、后台管理、/api 路由)
 ├── packages/
 │   ├── api/            # tRPC 业务路由、邮件服务 (EmailService)、R2 工具、搜索桥接
-│   ├── db/             # Prisma Schema 21 个数据模型、Client 单例与数据维护脚本
+│   ├── db/             # Prisma Schema 27 个数据模型、Client 单例与数据维护脚本
 │   ├── theme/          # 6 套现代预设主题、ThemeProvider 与运行时样式注入
 │   ├── config/         # 站点配置 Zod Schema、5 大预设组合与中央模块注册中心
 │   └── shared/         # 前后端共享 TypeScript 类型、接口契约与通用工具库
+├── workflow/           # AI 产品宣发工作流独立工作区 (@portal/workflow)
+├── templates/
+│   └── posts-repo/     # 独立博客 Markdown 仓库模板 (GitHub Actions 自动同步文章与 R2 图片)
 ├── schedule/           # 独立 Python 定时微任务 (GitHub AI 趋势抓取与大模型摘要生成)
 │   ├── fetch_trending.py
 │   └── run.sh

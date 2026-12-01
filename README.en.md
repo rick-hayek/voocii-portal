@@ -24,7 +24,8 @@ English | [中文](./README.md)
   - **tRPC v11 & Prisma ORM**: End-to-end 100% type-safe API procedure calls and strongly typed PostgreSQL access.
   - **Tailwind CSS v4 & Advanced Theme Engine**: Driven by native CSS variables. Features **6 meticulously crafted modern presets** (`zenith` default, `lumiere` editorial, `dark-neon`, `cyberpunk`, `retro-brown`, and `minimal-light`) with anti-FOUC flash protection.
 - **Rich Content & Business Modules**:
-  - 📝 **Technical Blog**: MDX rendering, code syntax highlighting, KaTeX math typesetting, Mermaid diagrams. Built-in **Table of Contents (TOC)** powered by `IntersectionObserver` (0% scroll CPU overhead). Full **RSS 2.0 Feed** (`/api/feed.xml`) and **independent post view tracking**.
+  - 📝 **Technical Blog & Git Auto-Publish**: MDX rendering, code syntax highlighting, KaTeX math typesetting, Mermaid diagrams, built-in **Table of Contents (TOC)** powered by `IntersectionObserver` (0% scroll CPU overhead), **RSS 2.0 Feed** (`/api/feed.xml`), and **independent post view tracking**. Supports managing articles in a standalone Markdown repository via `templates/posts-repo/` and GitHub Actions (`git diff` incremental sync, deduplicated Cloudflare R2 image uploads, and instant cache revalidation).
+  - 🤖 **AI Product Campaign Workflow (`@portal/workflow`)**: Dedicated AI Workspace (`/workflow`) featuring multi-format preset templates (text, text+image, text+video × launch, release update, feature), AI Gateway generation, iterative refinement, and multi-platform copy/asset export.
   - 📚 **Reading List & Book Reviews (Books)**: Curated book collection, ISBN/publisher metadata, direct eBook reading links, original-to-translation self-relations (`originalBook` $\leftrightarrow$ `translations`), and visitor Like/Dislike ratings.
   - 🔥 **AI Trending Repositories (AI Trending)**: Weekly automated tracking of trending AI/LLM GitHub repositories with star delta calculation, automated bilingual AI summaries, and weekly snapshot archives.
   - 🎨 **Portfolio Showcase**: Project card grids, multi-platform binary download distribution (`downloadLinks`), and dedicated bilingual *Privacy Policy* & *Terms of Service* sub-pages.
@@ -163,10 +164,13 @@ portal/
 │   └── web/            # Next.js 16 full-stack web application (site, admin, and /api routes)
 ├── packages/
 │   ├── api/            # tRPC routers, EmailService, R2 client, and search bridge
-│   ├── db/             # Prisma schema (21 models), singleton client, and database scripts
+│   ├── db/             # Prisma schema (27 models), singleton client, and database scripts
 │   ├── theme/          # 6 modern theme presets, ThemeProvider, and runtime CSS injection
 │   ├── config/         # Zod schemas, 5 preset configurations, and central module registry
 │   └── shared/         # Shared TypeScript interfaces, types, and utility helpers
+├── workflow/           # Standalone AI campaign workflow workspace (@portal/workflow)
+├── templates/
+│   └── posts-repo/     # Standalone Markdown posts repo template (GitHub Actions auto-sync + R2 uploads)
 ├── schedule/           # Python background worker for weekly AI Trending ingestion & LLM summaries
 │   ├── fetch_trending.py
 │   └── run.sh

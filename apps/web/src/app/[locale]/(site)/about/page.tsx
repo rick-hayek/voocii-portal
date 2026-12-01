@@ -7,9 +7,11 @@ import {
   Flame,
   FolderGit2,
   GitBranch,
+  GitCommitHorizontal,
   Github,
   Layers,
   Link2,
+  Sparkles,
   Wrench,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -304,6 +306,14 @@ export default function AboutPage() {
               <li className="flex items-start gap-2.5">
                 <Wrench className="h-4 w-4 shrink-0 text-purple-500 mt-0.5" />
                 <span>{t('modules.tools')}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Sparkles className="h-4 w-4 shrink-0 text-cyan-500 mt-0.5" />
+                <span>{t('modules.workflow')}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <GitCommitHorizontal className="h-4 w-4 shrink-0 text-orange-500 mt-0.5" />
+                <span>{t('modules.gitPublish')}</span>
               </li>
             </ul>
           </div>

@@ -431,7 +431,9 @@
       "portfolio": "作品集 — 个人精选开源项目与代表作展示",
       "books": "读书推荐 — 精选书单推荐与深度书评随感",
       "links": "朋友圈 — 独立博客友人与互联互通",
-      "tools": "开发者工具 — 常用 Web 工具箱（Base64、JSON、JWT、Markdown）"
+      "tools": "开发者工具 — 常用 Web 工具箱（Base64、JSON、JWT、Markdown）",
+      "workflow": "AI 工作流 — 多模态产品宣发内容生成工作台与多平台导出",
+      "gitPublish": "Git 自动发布 — Markdown 仓库版本管理，GitHub Actions 自动同步文章与图片"
     },
     "techCategory": {
       "core": "核心框架",
