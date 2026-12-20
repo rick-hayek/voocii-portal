@@ -19,8 +19,7 @@
   },
   "observability": {
     "logs": {
-      "enabled": false,
-      "invocation_logs": true
+      "enabled": false
     }
   },
   // Uncomment after creating an R2 bucket for ISR incremental cache:
@@ -34,7 +33,8 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "a82b818784df4160a4d690f9a363f2e2"
+      "id": "a82b818784df4160a4d690f9a363f2e2",
+      "localConnectionString": "postgresql://postgres:postgres@localhost:5432/portal"
     }
   ]
 }
