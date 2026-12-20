@@ -14,20 +14,66 @@ interface MermaidRendererProps {
   selector?: string;
 }
 
-let mermaidPromise: Promise<typeof import('mermaid').default> | null = null;
+const MERMAID_CDN_URL = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.min.js';
 
-function loadMermaid() {
+type MermaidApi = {
+  initialize: (config: Record<string, unknown>) => void;
+  render: (id: string, text: string) => Promise<{ svg: string }>;
+};
+
+let mermaidPromise: Promise<MermaidApi> | null = null;
+
+function loadMermaid(): Promise<MermaidApi> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Mermaid can only be loaded in the browser'));
+  }
+
+  const win = window as Window & { mermaid?: MermaidApi };
+  if (win.mermaid) {
+    return Promise.resolve(win.mermaid);
+  }
+
   if (!mermaidPromise) {
-    mermaidPromise = import('mermaid').then((m) => {
-      const mermaid = m.default;
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'loose',
-        theme: 'neutral',
-        fontFamily: 'inherit',
-        suppressErrorRendering: true,
-      });
-      return mermaid;
+    mermaidPromise = new Promise<MermaidApi>((resolve, reject) => {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        `script[data-mermaid-cdn="true"]`,
+      );
+      if (existingScript) {
+        existingScript.addEventListener('load', () => {
+          if (win.mermaid) resolve(win.mermaid);
+          else reject(new Error('Mermaid global not found after script load'));
+        });
+        existingScript.addEventListener('error', () =>
+          reject(new Error('Failed to load Mermaid script from CDN')),
+        );
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = MERMAID_CDN_URL;
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.dataset.mermaidCdn = 'true';
+      script.onload = () => {
+        if (win.mermaid) {
+          win.mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: 'neutral',
+            fontFamily: 'inherit',
+            suppressErrorRendering: true,
+          });
+          resolve(win.mermaid);
+        } else {
+          mermaidPromise = null;
+          reject(new Error('Mermaid global not found after script load'));
+        }
+      };
+      script.onerror = () => {
+        mermaidPromise = null;
+        reject(new Error('Failed to load Mermaid script from CDN'));
+      };
+      document.head.appendChild(script);
     });
   }
   return mermaidPromise;
