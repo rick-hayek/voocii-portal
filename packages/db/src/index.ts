@@ -49,16 +49,26 @@ function getPrismaLog(): Prisma.LogLevel[] {
   return process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'];
 }
 
-function createCloudflarePrismaClient(): PrismaClient {
+function createCloudflarePrismaClient(isBuildPhase: boolean): PrismaClient {
   const connectionString = normalizePgConnectionString(getCloudflareConnectionString());
-  const adapter = new PrismaPg({
-    connectionString,
-    // In Cloudflare Workers, never hold idle pg sockets across frozen isolate requests.
-    max: 5,
-    maxUses: 1,
-    idleTimeoutMillis: 1,
-    connectionTimeoutMillis: 10000,
-  });
+  const adapter = new PrismaPg(
+    isBuildPhase
+      ? {
+          // During Node.js `next build` SSG, reuse pooled connections across dozens of prerendered pages.
+          connectionString,
+          max: 5,
+          idleTimeoutMillis: 10000,
+          connectionTimeoutMillis: 30000,
+        }
+      : {
+          // In Cloudflare Workers runtime, never hold idle pg sockets across frozen isolate requests.
+          connectionString,
+          max: 5,
+          maxUses: 1,
+          idleTimeoutMillis: 1,
+          connectionTimeoutMillis: 10000,
+        },
+  );
   return new PrismaClient({ adapter, log: getPrismaLog() });
 }
 
@@ -95,14 +105,14 @@ function getActiveClient(): PrismaClient {
   if (cfCtx && typeof cfCtx === 'object') {
     const existing = cfClients.get(cfCtx);
     if (existing) return existing;
-    const created = createCloudflarePrismaClient();
+    const created = createCloudflarePrismaClient(false);
     cfClients.set(cfCtx, created);
     return created;
   }
 
   // Fallback during `next build` SSG (no request context)
   if (!buildFallbackClient) {
-    buildFallbackClient = createCloudflarePrismaClient();
+    buildFallbackClient = createCloudflarePrismaClient(true);
   }
   return buildFallbackClient;
 }
