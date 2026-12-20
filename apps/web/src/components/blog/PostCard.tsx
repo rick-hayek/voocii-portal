@@ -3,14 +3,17 @@ import { formatPostDate } from '@portal/shared';
 import { useLocale } from 'next-intl';
 import { getCategoryName } from '@/lib/category';
 
-type PostWithRelations = Prisma.PostGetPayload<{
-  include: {
-    category: true;
-    tags: {
-      include: { tag: true };
+type PostWithRelations = Omit<
+  Prisma.PostGetPayload<{
+    include: {
+      category: true;
+      tags: {
+        include: { tag: true };
+      };
     };
-  };
-}>;
+  }>,
+  'content'
+> & { content?: string };
 
 export function PostCard({ post }: { post: PostWithRelations }) {
   const locale = useLocale();

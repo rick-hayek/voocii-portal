@@ -24,9 +24,20 @@ export const linkRouter = router({
 
   /** Get site's self link info */
   getSelf: publicProcedure.query(async ({ ctx }) => {
-    return ctx.prisma.link.findUnique({
-      where: { id: 'site-self-link' },
-    });
+    const fetchSelf = async () => {
+      return ctx.prisma.link.findUnique({
+        where: { id: 'site-self-link' },
+      });
+    };
+
+    if (ctx.unstable_cache) {
+      const getCached = ctx.unstable_cache(fetchSelf, ['link-self'], {
+        tags: ['links'],
+        revalidate: 3600,
+      });
+      return (await getCached()) as Awaited<ReturnType<typeof fetchSelf>>;
+    }
+    return fetchSelf();
   }),
 
   /** Public link application with IP rate-limiting, deduplication, and anti-bot protection */

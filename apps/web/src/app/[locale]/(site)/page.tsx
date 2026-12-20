@@ -1,11 +1,25 @@
 import { prisma } from '@portal/db';
+import { unstable_cache } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { layoutMap } from '@/components/home/layouts';
 import { getAlternates } from '@/lib/seo';
 import { getTRPCServer } from '@/lib/trpc-server';
 import siteConfig from '@/site.config';
 
-export const revalidate = 60; // revalidate at most every minute (ISR)
+export const revalidate = 3600; // revalidate at most every hour (ISR); mutations invalidate via tags
+
+const getHomeSiteCounts = unstable_cache(
+  async () => {
+    const [postCount, projectCount, guestbookCount] = await Promise.all([
+      prisma.post.count({ where: { status: 'published' } }),
+      prisma.project.count(),
+      prisma.guestbookEntry.count(),
+    ]);
+    return { postCount, projectCount, guestbookCount };
+  },
+  ['home-site-counts'],
+  { tags: ['posts', 'projects', 'guestbook'], revalidate: 3600 },
+);
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -29,9 +43,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     allBooks,
     guestbookData,
     links,
-    postCount,
-    projectCount,
-    guestbookCount,
+    counts,
   ] = await Promise.all([
     trpcServer.about.getAbout(),
     trpcServer.post.list({ page: 1, limit: 3, status: 'published' }),
@@ -39,10 +51,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     trpcServer.book.list(),
     trpcServer.guestbook.list({ page: 1, limit: 4 }),
     trpcServer.link.list(),
-    prisma.post.count({ where: { status: 'published' } }),
-    prisma.project.count(),
-    prisma.guestbookEntry.count(),
+    getHomeSiteCounts(),
   ]);
+  const { postCount, projectCount, guestbookCount } = counts;
 
   const authorObj = aboutData?.author as any;
   const hasAuthorConfig =

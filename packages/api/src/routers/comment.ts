@@ -98,6 +98,9 @@ export const commentRouter = router({
           locale: input.locale || 'zh',
           status,
         },
+        include: {
+          post: { select: { slug: true } },
+        },
       });
 
       if (status === 'approved') {
@@ -107,11 +110,12 @@ export const commentRouter = router({
           siteConfig: ctx.siteConfig,
         }).catch((err) => console.error('[comment.create] Failed to dispatch notifications:', err));
 
-        if (ctx.revalidateTag) {
-          ctx.revalidateTag('posts');
+        if (ctx.revalidateTag && comment.post?.slug) {
+          ctx.revalidateTag(`post:${comment.post.slug}`);
         }
       }
 
-      return comment;
+      const { post: _post, ...commentResult } = comment;
+      return commentResult;
     }),
 });

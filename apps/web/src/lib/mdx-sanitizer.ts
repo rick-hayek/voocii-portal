@@ -192,6 +192,16 @@ export function sanitizeMdxContent(
       '$1$2="$3"$4',
     );
 
+    // Pre-collect lowercase closing tag names once per text chunk to avoid compiling a RegExp per tag
+    const closingTags = new Set<string>();
+    const closingTagScanRegex = /<\/\s*([a-zA-Z0-9_-]+)\s*>/g;
+    let closingMatch: RegExpExecArray | null;
+    while ((closingMatch = closingTagScanRegex.exec(text)) !== null) {
+      if (closingMatch[1]) {
+        closingTags.add(closingMatch[1].toLowerCase());
+      }
+    }
+
     // Replace `<` that is not a valid known component or valid HTML tag
     text = text.replace(/<([^>\n]*)(>|$)/g, (fullMatch, tagInner, closingBracket) => {
       if (!closingBracket) {
@@ -229,8 +239,7 @@ export function sanitizeMdxContent(
           return fullMatch;
         }
 
-        const closingTagRegex = new RegExp(`</\\s*${lowerTagName}\\s*>`, 'i');
-        if (closingTagRegex.test(text)) {
+        if (closingTags.has(lowerTagName)) {
           return fullMatch;
         }
       }

@@ -23,7 +23,7 @@ import { extractTocItems } from '@/lib/toc';
 import { getTRPCServer } from '@/lib/trpc-server';
 import siteConfig from '@/site.config';
 
-export const revalidate = 3600; // revalidate at most every hour (ISR)
+export const revalidate = 86400; // revalidate at most once a day (ISR); edits & comments invalidate via tag
 
 export async function generateStaticParams() {
   const trpc = await getTRPCServer();

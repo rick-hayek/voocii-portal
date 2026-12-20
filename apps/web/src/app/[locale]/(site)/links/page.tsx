@@ -10,7 +10,7 @@ import React from 'react';
 import { LinksApplyActions, LinksCopyableFields } from '@/components/links/LinksClientSection';
 import { getTRPCServer } from '@/lib/trpc-server';
 
-export const revalidate = 60; // ISR cache for 60 seconds
+export const revalidate = 3600; // ISR cache for 1 hour; admin mutations invalidate via 'links' tag
 
 function getInitials(name: string): string {
   if (!name) return '?';

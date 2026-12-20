@@ -76,6 +76,7 @@ export const adminCategoryRouter = router({
       if (ctx.revalidateTag) {
         ctx.revalidateTag('categories');
         ctx.revalidateTag('posts');
+        ctx.revalidateTag('post-details');
       }
       return category;
     }),
@@ -94,6 +95,7 @@ export const adminCategoryRouter = router({
       if (ctx.revalidateTag) {
         ctx.revalidateTag('categories');
         ctx.revalidateTag('posts');
+        ctx.revalidateTag('post-details');
       }
       return category;
     }),

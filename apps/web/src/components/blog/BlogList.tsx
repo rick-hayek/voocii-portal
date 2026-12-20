@@ -33,7 +33,7 @@ interface Post {
   title: string;
   slug: string;
   excerpt: string | null;
-  content: string;
+  content?: string;
   coverImage: string | null;
   status: string;
   authorId: string;
@@ -133,7 +133,7 @@ export function BlogList() {
   );
 
   // 2. Fetch categories
-  const { data: categoriesData, mutate: mutateCategories } = useLocalSWR<Category[]>(
+  const { data: categoriesData } = useLocalSWR<Category[]>(
     'blog-categories',
     useCallback(async () => {
       const res = await fetch(
@@ -163,10 +163,6 @@ export function BlogList() {
       return (json[0]?.result?.data?.json ?? []) as ArchiveItem[];
     }, [clientTz]),
   );
-
-  useEffect(() => {
-    mutateCategories();
-  }, [page, category, tag, month, mutateCategories]);
 
   const posts = blogData?.posts ?? [];
   const pagination = blogData?.pagination ?? { totalPages: 1 };

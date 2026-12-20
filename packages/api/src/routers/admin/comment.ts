@@ -60,8 +60,8 @@ export const adminCommentRouter = router({
         }).catch((err) => console.error('[commentModerate] Failed to dispatch notifications:', err));
       }
 
-      if (ctx.revalidateTag) {
-        ctx.revalidateTag('posts');
+      if (ctx.revalidateTag && comment.post?.slug) {
+        ctx.revalidateTag(`post:${comment.post.slug}`);
       }
       return comment;
     }),
@@ -70,9 +70,12 @@ export const adminCommentRouter = router({
   commentDelete: adminProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const comment = await ctx.prisma.comment.delete({ where: { id: input.id } });
-      if (ctx.revalidateTag) {
-        ctx.revalidateTag('posts');
+      const comment = await ctx.prisma.comment.delete({
+        where: { id: input.id },
+        include: { post: { select: { slug: true } } },
+      });
+      if (ctx.revalidateTag && comment.post?.slug) {
+        ctx.revalidateTag(`post:${comment.post.slug}`);
       }
       return comment;
     }),

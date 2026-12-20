@@ -353,11 +353,17 @@ export async function rewriteAndUploadImages(post, markdownFilePath, options) {
     }
 
     const buffer = fs.readFileSync(absPath);
-    const hash8 = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 8);
+    const hash12 = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 12);
     const parsed = path.parse(absPath);
     const ext = parsed.ext.toLowerCase();
     const mimeType = MIME_TYPES[ext] || 'application/octet-stream';
-    const uploadFilename = `post-${post.slug}-${hash8}-${parsed.name}${ext}`;
+    const uploadFilename = `post-${hash12}-${parsed.name}${ext}`;
+
+    if (uploadedCache.has(uploadFilename)) {
+      const cachedUrl = uploadedCache.get(uploadFilename);
+      uploadedCache.set(absPath, cachedUrl);
+      return cachedUrl;
+    }
 
     const url = await uploadAsset({
       filename: uploadFilename,
@@ -366,6 +372,7 @@ export async function rewriteAndUploadImages(post, markdownFilePath, options) {
       sourcePath: absPath,
     });
     uploadedCache.set(absPath, url);
+    uploadedCache.set(uploadFilename, url);
     return url;
   };
 

@@ -4,6 +4,9 @@ import { cache } from 'react';
 import { auth } from '@/auth';
 import siteConfig from '@/site.config';
 
+const revalidateTagCompat = (tag: string, profile: string | { expire?: number } = { expire: 0 }) =>
+  revalidateTag(tag, profile);
+
 /**
  * Direct server-side tRPC caller.
  * Set `useAuth: true` only when calling protected procedures (e.g. in admin pages).
@@ -15,7 +18,7 @@ export const getTRPCServer = cache(async (useAuth = false) => {
     session,
     siteConfig,
     unstable_cache,
-    revalidateTag,
+    revalidateTag: revalidateTagCompat,
     revalidatePath,
   });
   return appRouter.createCaller(ctx);

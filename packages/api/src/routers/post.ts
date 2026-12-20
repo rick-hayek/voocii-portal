@@ -57,7 +57,19 @@ export const postRouter = router({
             skip,
             take: limit,
             orderBy: { publishedAt: 'desc' },
-            include: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              excerpt: true,
+              coverImage: true,
+              status: true,
+              views: true,
+              authorId: true,
+              categoryId: true,
+              publishedAt: true,
+              createdAt: true,
+              updatedAt: true,
               author: { select: { id: true, name: true, image: true } },
               category: { select: { id: true, name: true, name_en: true, slug: true } },
               tags: { include: { tag: { select: { id: true, name: true, slug: true } } } },
@@ -181,9 +193,9 @@ export const postRouter = router({
     };
 
     if (ctx.unstable_cache) {
-      const getCached = ctx.unstable_cache(fetchPost, ['post-by-slug'], {
-        tags: ['posts'],
-        revalidate: 3600,
+      const getCached = ctx.unstable_cache(fetchPost, ['post-by-slug', input.slug], {
+        tags: ['post-details', `post:${input.slug}`],
+        revalidate: 86400,
       });
       return (await getCached(input.slug)) as Awaited<ReturnType<typeof fetchPost>>;
     }
@@ -199,7 +211,19 @@ export const postRouter = router({
           where: { status: 'published' },
           take: c,
           orderBy: { publishedAt: 'desc' },
-          include: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            excerpt: true,
+            coverImage: true,
+            status: true,
+            views: true,
+            authorId: true,
+            categoryId: true,
+            publishedAt: true,
+            createdAt: true,
+            updatedAt: true,
             author: { select: { id: true, name: true, image: true } },
             category: { select: { id: true, name: true, name_en: true, slug: true } },
           },

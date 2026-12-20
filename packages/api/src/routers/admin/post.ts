@@ -96,6 +96,7 @@ export const adminPostRouter = router({
       if (ctx.revalidateTag) {
         ctx.revalidateTag('posts');
         ctx.revalidateTag('categories');
+        ctx.revalidateTag(`post:${post.slug}`);
       }
 
       return post;
@@ -132,12 +133,15 @@ export const adminPostRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { id, tagIds, publishedAt: rawPublishedAt, ...rest } = input;
       const data: Record<string, unknown> = { ...rest };
+      const existing = await ctx.prisma.post.findUnique({
+        where: { id },
+        select: { slug: true, publishedAt: true },
+      });
 
       // Handle publish date
       if (rawPublishedAt !== undefined) {
         data.publishedAt = rawPublishedAt ? new Date(rawPublishedAt) : null;
       } else if (rest.status === 'published') {
-        const existing = await ctx.prisma.post.findUnique({ where: { id } });
         if (existing && !existing.publishedAt) {
           data.publishedAt = new Date();
         }
@@ -172,6 +176,10 @@ export const adminPostRouter = router({
       if (ctx.revalidateTag) {
         ctx.revalidateTag('posts');
         ctx.revalidateTag('categories');
+        ctx.revalidateTag(`post:${updatedPost.slug}`);
+        if (existing?.slug && existing.slug !== updatedPost.slug) {
+          ctx.revalidateTag(`post:${existing.slug}`);
+        }
       }
 
       return updatedPost;
@@ -190,6 +198,7 @@ export const adminPostRouter = router({
       if (ctx.revalidateTag) {
         ctx.revalidateTag('posts');
         ctx.revalidateTag('categories');
+        ctx.revalidateTag(`post:${post.slug}`);
       }
       return post;
     }),

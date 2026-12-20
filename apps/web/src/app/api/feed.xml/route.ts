@@ -2,6 +2,8 @@ import { prisma } from '@portal/db';
 import { Feed } from 'feed';
 import siteConfig from '@/site.config';
 
+export const revalidate = 3600;
+
 export async function GET() {
   const posts = await prisma.post.findMany({
     where: { status: 'published' },
@@ -37,7 +39,7 @@ export async function GET() {
   return new Response(feed.rss2(), {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
     },
   });
 }

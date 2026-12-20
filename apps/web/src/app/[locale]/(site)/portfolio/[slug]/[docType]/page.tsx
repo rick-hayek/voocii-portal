@@ -7,7 +7,7 @@ import { SafeMDXRemote } from '@/components/blog/SafeMDXRemote';
 import rehypeCustomHighlight from '@/lib/rehype-custom-highlight';
 import { getTRPCServer } from '@/lib/trpc-server';
 
-export const revalidate = 3600; // ISR validation every hour
+export const revalidate = 86400; // ISR validation once a day; admin mutations invalidate via 'projects' tag
 
 export async function generateMetadata({
   params,

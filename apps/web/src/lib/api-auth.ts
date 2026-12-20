@@ -4,6 +4,9 @@ import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
 
 const createCaller = createCallerFactory(appRouter);
 
+const revalidateTagCompat = (tag: string, profile: string | { expire?: number } = { expire: 0 }) =>
+  revalidateTag(tag, profile);
+
 export interface ApiAuthResult {
   session: {
     user: {
@@ -50,7 +53,7 @@ export async function authenticateRequest(req: Request): Promise<ApiAuthResult |
   const context = await createContext({
     session,
     unstable_cache,
-    revalidateTag,
+    revalidateTag: revalidateTagCompat,
     revalidatePath,
   });
 
@@ -66,7 +69,7 @@ export async function getPublicCaller() {
   const context = await createContext({
     session: null,
     unstable_cache,
-    revalidateTag,
+    revalidateTag: revalidateTagCompat,
     revalidatePath,
   });
   return createCaller(context);

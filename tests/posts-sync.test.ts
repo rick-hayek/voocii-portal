@@ -141,14 +141,54 @@ describe('Standalone Posts Repo — Image Upload & URL Rewrite', () => {
     );
 
     expect(uploads).toHaveLength(2);
-    expect(uploads[0].filename).toMatch(/^post-demo-[0-9a-f]{8}-cover\.png$/);
+    expect(uploads[0].filename).toMatch(/^post-[0-9a-f]{12}-cover\.png$/);
     expect(uploads[0].mimeType).toBe('image/png');
-    expect(uploads[1].filename).toMatch(/^post-demo-[0-9a-f]{8}-arch\.svg$/);
+    expect(uploads[1].filename).toMatch(/^post-[0-9a-f]{12}-arch\.svg$/);
     expect(uploads[1].mimeType).toBe('image/svg+xml');
-    expect(prepared.coverImage).toMatch(/^https:\/\/cdn\.example\.com\/post-demo-/);
+    expect(prepared.coverImage).toMatch(/^https:\/\/cdn\.example\.com\/post-/);
     expect(prepared.content).toContain('![remote](https://example.com/external.png)');
     expect(prepared.content).not.toContain('./cover.png');
     expect(prepared.content).not.toContain('../../assets/arch.svg');
+  });
+
+  it('produces identical content-hash filename across different post slugs and reuses shared cache', async () => {
+    const repoRoot = makeTempDir();
+    fs.mkdirSync(path.join(repoRoot, 'posts'), { recursive: true });
+    fs.mkdirSync(path.join(repoRoot, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(repoRoot, 'assets/shared.png'), Buffer.from('same-image-bytes'));
+
+    // Separate runs (empty cache per push) still generate identical filename for different slugs
+    const run1Filenames: string[] = [];
+    await rewriteAndUploadImages(
+      { title: 'Post A', slug: 'post-a', content: '![s](../assets/shared.png)' },
+      'posts/a.md',
+      {
+        repoRoot,
+        uploadedCache: new Map(),
+        uploadAsset: async ({ filename }) => {
+          run1Filenames.push(filename);
+          return `https://cdn.example.com/${filename}`;
+        },
+      },
+    );
+
+    const run2Filenames: string[] = [];
+    await rewriteAndUploadImages(
+      { title: 'Post B', slug: 'post-b', content: '![s](../assets/shared.png)' },
+      'posts/b.md',
+      {
+        repoRoot,
+        uploadedCache: new Map(),
+        uploadAsset: async ({ filename }) => {
+          run2Filenames.push(filename);
+          return `https://cdn.example.com/${filename}`;
+        },
+      },
+    );
+
+    expect(run1Filenames).toHaveLength(1);
+    expect(run2Filenames).toEqual(run1Filenames);
+    expect(run1Filenames[0]).toMatch(/^post-[0-9a-f]{12}-shared\.png$/);
   });
 
   it('ignores example image syntax inside inline code and fenced code blocks', async () => {
