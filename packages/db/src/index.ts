@@ -10,28 +10,112 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+interface CloudflareContextLike {
+  env?: {
+    HYPERDRIVE?: {
+      connectionString?: string;
+    };
+    DATABASE_URL?: string;
+  };
+}
+
+function getCloudflareConnectionString(): string | undefined {
+  const cfCtx = (globalThis as Record<symbol, CloudflareContextLike | undefined>)[
+    Symbol.for('__cloudflare-context__')
+  ];
+  return cfCtx?.env?.HYPERDRIVE?.connectionString ?? cfCtx?.env?.DATABASE_URL ?? process.env.DATABASE_URL;
+}
+
+function normalizePgConnectionString(rawUrl?: string): string | undefined {
+  if (!rawUrl) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    // Avoid strict CA rejection in pg-connection-string when sslmode=require is used without sslrootcert
+    if (
+      parsed.searchParams.get('sslmode') === 'require' &&
+      !parsed.searchParams.has('uselibpqcompat') &&
+      !parsed.searchParams.has('sslrootcert')
+    ) {
+      parsed.searchParams.set('uselibpqcompat', 'true');
+      return parsed.toString();
+    }
+    return rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
+
+function getPrismaLog(): Prisma.LogLevel[] {
+  return process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'];
+}
+
+function createCloudflarePrismaClient(): PrismaClient {
+  const connectionString = normalizePgConnectionString(getCloudflareConnectionString());
+  const adapter = new PrismaPg({
+    connectionString,
+    // In Cloudflare Workers, never hold idle pg sockets across frozen isolate requests.
+    max: 5,
+    maxUses: 1,
+    idleTimeoutMillis: 1,
+    connectionTimeoutMillis: 10000,
+  });
+  return new PrismaClient({ adapter, log: getPrismaLog() });
+}
+
+function createNodePrismaClient(): PrismaClient {
+  const cachedPrisma = globalForPrisma.prisma;
+  const hasCurrentDelegates =
+    cachedPrisma !== undefined && 'wfSetting' in cachedPrisma && 'wfCampaign' in cachedPrisma;
+
+  const client =
+    (hasCurrentDelegates ? cachedPrisma : undefined) ??
+    new PrismaClient({ log: getPrismaLog() });
+
+  if (process.env.NODE_ENV !== 'production') {
+    globalForPrisma.prisma = client;
+  }
+  return client;
+}
+
 const isCloudflare = process.env.DEPLOY_TARGET === 'cloudflare';
 
-function createPrismaClient(): PrismaClient {
-  const log: Prisma.LogLevel[] =
-    process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'];
+// Cache one PrismaClient per Cloudflare request context so a single request's parallel queries
+// and transactions share one instance without ever leaking pg sockets across frozen isolates.
+const cfClients = new WeakMap<object, PrismaClient>();
+let buildFallbackClient: PrismaClient | undefined;
 
-  if (isCloudflare) {
-    const adapter = new PrismaPg({
-      connectionString: process.env.DATABASE_URL,
-    });
-    return new PrismaClient({ adapter, log });
+function getActiveClient(): PrismaClient {
+  if (!isCloudflare) {
+    return createNodePrismaClient();
   }
 
-  return new PrismaClient({ log });
+  const cfCtx = (globalThis as Record<symbol, CloudflareContextLike | undefined>)[
+    Symbol.for('__cloudflare-context__')
+  ];
+  if (cfCtx && typeof cfCtx === 'object') {
+    const existing = cfClients.get(cfCtx);
+    if (existing) return existing;
+    const created = createCloudflarePrismaClient();
+    cfClients.set(cfCtx, created);
+    return created;
+  }
+
+  // Fallback during `next build` SSG (no request context)
+  if (!buildFallbackClient) {
+    buildFallbackClient = createCloudflarePrismaClient();
+  }
+  return buildFallbackClient;
 }
 
-const cachedPrisma = globalForPrisma.prisma;
-const hasCurrentDelegates =
-  cachedPrisma !== undefined && 'wfSetting' in cachedPrisma && 'wfCampaign' in cachedPrisma;
-
-export const prisma = (hasCurrentDelegates ? cachedPrisma : undefined) ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+export const prisma: PrismaClient = isCloudflare
+  ? new Proxy({} as PrismaClient, {
+      get(_target, prop) {
+        const client = getActiveClient();
+        const value = Reflect.get(client, prop, client);
+        return typeof value === 'function' ? value.bind(client) : value;
+      },
+      has(_target, prop) {
+        return prop in getActiveClient();
+      },
+    })
+  : createNodePrismaClient();
