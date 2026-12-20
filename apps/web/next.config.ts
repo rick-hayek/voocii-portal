@@ -3,6 +3,9 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+const deployTarget = process.env.DEPLOY_TARGET === 'cloudflare' ? 'cloudflare' : 'vercel';
+const isCloudflare = deployTarget === 'cloudflare';
+
 // Updated Prisma schema bindings
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -37,6 +40,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Cloudflare Workers does not support sharp-based Next.js image optimization natively.
+    ...(isCloudflare ? { unoptimized: true } : {}),
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: 'api.dicebear.com' },

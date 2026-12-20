@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "voocii-portal-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "DEPLOY_TARGET": "cloudflare"
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+  // Uncomment after creating an R2 bucket for ISR incremental cache:
+  // , "r2_buckets": [
+  //   {
+  //     "binding": "NEXT_INC_CACHE_R2_BUCKET",
+  //     "bucket_name": "voocii-portal-next-inc-cache"
+  //   }
+  // ]
+  // Uncomment after creating a Hyperdrive config pointing to your PostgreSQL DB:
+  // , "hyperdrive": [
+  //   {
+  //     "binding": "HYPERDRIVE",
+  //     "id": "<YOUR_HYPERDRIVE_ID>"
+  //   }
+  // ]
+}
