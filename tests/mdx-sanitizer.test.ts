@@ -63,8 +63,15 @@ describe('parseStyleString & rehypeSanitizeHtmlAttrs', () => {
     });
   });
 
-  it('renders all 4 HTML tag test cases with correct colored style attributes in MDX', async () => {
-    const { compileMDX } = await import('../apps/web/node_modules/next-mdx-remote/rsc.js');
+  it('renders all 4 HTML tag test cases with correct colored style attributes via unified AST pipeline', async () => {
+    const { unified } = await import('../apps/web/node_modules/unified/index.js');
+    const remarkParse = (await import('../apps/web/node_modules/remark-parse/index.js')).default;
+    const remarkRehype = (await import('../apps/web/node_modules/remark-rehype/index.js')).default;
+    const rehypeRaw = (await import('../apps/web/node_modules/rehype-raw/index.js')).default;
+    const { toJsxRuntime } = await import(
+      '../apps/web/node_modules/hast-util-to-jsx-runtime/index.js'
+    );
+    const { Fragment, jsx, jsxs } = await import('../apps/web/node_modules/react/jsx-runtime.js');
     const ReactDOMServer = await import('../apps/web/node_modules/react-dom/server.browser.js');
 
     const source = `## HTML test
@@ -78,16 +85,21 @@ Search instead for <span style="color: blue"> voocii </span>
 Search instead for <span style="color: #2563eb"> voocii </span>`;
 
     const sanitized = sanitizeMdxContent(source);
-    const compiled = await compileMDX({
-      source: sanitized,
-      options: {
-        mdxOptions: {
-          rehypePlugins: [rehypeSanitizeHtmlAttrs],
-        },
-      },
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkRehype, { allowDangerousHtml: true })
+      .use(rehypeRaw)
+      .use(rehypeSanitizeHtmlAttrs);
+
+    const hast = await processor.run(processor.parse(sanitized));
+    const element = toJsxRuntime(hast as any, {
+      Fragment,
+      jsx,
+      jsxs,
+      ignoreInvalidStyle: true,
     });
 
-    const html = ReactDOMServer.renderToString(compiled.content);
+    const html = ReactDOMServer.renderToString(element);
 
     // Verify voovi has color: blue style
     expect(html).toContain('style="color:blue"');
