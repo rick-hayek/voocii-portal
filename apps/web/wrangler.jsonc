@@ -19,7 +19,11 @@
   },
   "observability": {
     "logs": {
-      "enabled": false
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "issues": {
+      "enabled": true
     }
   },
   // Uncomment after creating an R2 bucket for ISR incremental cache:
